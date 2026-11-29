@@ -6,8 +6,13 @@ import hashlib
 import json
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, TypedDict
 from urllib.parse import urlsplit
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 
 from .nervgate import generate_image
 from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
@@ -86,7 +91,7 @@ def _inputs(args, input_bytes, evidence_bytes):
     fingerprint = {"collector_sha256": _sha(input_bytes), "sku": args.sku, "offer": str(row["offerId"]),
                    "analysis": args.analysis, "renderer": args.renderer, "local_assets_sha256": local_hashes,
                    "evidence_sha256": _sha(evidence_bytes) if evidence_bytes is not None else None}
-    return raw, evidence, base, fingerprint
+    return base, fingerprint
 
 
 ROLE_PROMPTS = {
@@ -121,18 +126,56 @@ def _verified(root, relative, expected_hash):
     return path
 
 
-def _prepare(args, root, raw, evidence, base, signature, cache, cache_file):
+@dataclass(frozen=True)
+class RunContext:
+    root: Path
+    request_review: bool
+    supplier_dir: Path | None = None
+
+    @property
+    def cache_file(self):
+        return self.root / ".state" / "cache.json"
+
+
+class AgentState(TypedDict, total=False):
+    command: Literal["run", "review"]
+    cache: dict
+    manifest: dict
+    product: dict
+    original_plan: dict
+    effective_plan: dict
+    photo_for: dict
+
+
+def _load_product(state: AgentState, runtime: Runtime[RunContext]):
+    ctx = runtime.context
+    root = ctx.root
+    cache = _read(ctx.cache_file) if ctx.cache_file.is_file() else {}
     if "product" in cache:
         product = _read(_verified(root, "product.json", cache["product"]))
         for asset in product["assets"]:
             _verified(root, asset["path"], cache["materials"][asset["id"]])
     else:
         print("Preparing selected SKU and source images…", flush=True)
-        product = prepare_product(raw, args.sku, base, root / "materials", offer=signature["offer"], evidence=evidence)
+        signature = state["manifest"]["input"]
+        raw = _read(root / "collector.json")
+        evidence = _read(root / "evidence.json") if signature["evidence_sha256"] is not None else None
+        product = prepare_product(raw, signature["sku"], ctx.supplier_dir, root / "materials",
+                                  offer=signature["offer"], evidence=evidence)
         materials = {a["id"]: _sha(_local(root, a["path"]).read_bytes()) for a in product["assets"]}
         write_json(root / "product.json", product)
         cache.update(product=_sha((root / "product.json").read_bytes()), materials=materials)
-        write_json(cache_file, cache)
+        write_json(ctx.cache_file, cache)
+    manifest = dict(state["manifest"], offer_id=product["offer_id"], source_url=product["source_url"],
+                    sku=product["sku"], selection_reason=product["selection_reason"])
+    write_json(root / "manifest.json", manifest)
+    return {"product": product, "cache": cache, "manifest": manifest}
+
+
+def _plan_cards(state: AgentState, runtime: Runtime[RunContext]):
+    ctx = runtime.context
+    root, cache, product = ctx.root, dict(state["cache"]), state["product"]
+    mode = state["manifest"]["analysis"]
     plan = None
     if "plan" in cache:
         plan = _read(_verified(root, "plan.json", cache["plan"]))
@@ -144,19 +187,19 @@ def _prepare(args, root, raw, evidence, base, signature, cache, cache_file):
                                  f"operations; use a new output directory. {issues[0][1]}")
             # Mark the old plan stale before replacement so an interrupted write retries planning.
             del cache["plan"]
-            write_json(cache_file, cache)
+            write_json(ctx.cache_file, cache)
             plan = None
     if plan is None:
-        print(f"Planning Russian cards ({args.analysis})…", flush=True)
-        plan = make_plan(product, root, mode=args.analysis)
+        print(f"Planning Russian cards ({mode})…", flush=True)
+        plan = make_plan(product, root, mode=mode)
         issues = source_evidence_issues(product, plan, root)
         if issues:
             raise ValueError(f"Plan failed Image 2.5 source verification: {issues[0][1]}")
         write_json(root / "plan.json", plan)
         cache["plan"] = _sha((root / "plan.json").read_bytes())
-        write_json(cache_file, cache)
+        write_json(ctx.cache_file, cache)
     write_json(root / "facts.json", plan["facts"])
-    return product, plan
+    return {"original_plan": plan, "cache": cache}
 
 
 def _effective_plan(plan, product, specifications):
@@ -189,10 +232,10 @@ def _effective_plan(plan, product, specifications):
     return dict(plan, cards=cards), overrides
 
 
-def _render(args, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
+def _render(renderer, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
     kind = card["kind"]
     reference = _local(root, asset["path"])
-    cloud = args.renderer == "nervgate" and kind not in photo_for
+    cloud = renderer == "nervgate" and kind not in photo_for
     raw_name = f"originals/{kind}.png"
     cached = cache.setdefault("cloud_originals", {}).get(kind)
     operation = root / ".state" / "operations" / kind
@@ -230,56 +273,154 @@ def _render(args, root, product, card, asset, planned_asset, photo_for, cache, c
     return result
 
 
-def _visual_review(root, product, plan, manifest, *, request):
-    report_file = root / "visual-review.json"
-    cache_file = root / ".state" / "visual-reviews.json"
-    if request or report_file.exists() or cache_file.exists():
-        review = review_images(product, plan, root, manifest["rendered"], cache_path=cache_file, request=request)
-        write_json(report_file, review)
-        manifest["visual_review_status"] = review["status"]
-        manifest.pop("visual_review_reason", None)
-        if "reason" in review:
-            manifest["visual_review_reason"] = review["reason"]
-    detail = manifest.get("visual_review_reason", "")
-    print(f"Visual review: {manifest['visual_review_status']} {detail}".rstrip(), flush=True)
+def _select_photos(state: AgentState, runtime: Runtime[RunContext]):
+    root = runtime.context.root
+    manifest = dict(state["manifest"], original_plan="plan.json", effective_plan="effective-plan.json")
+    plan, overrides = _effective_plan(state["original_plan"], state["product"], manifest["photo_for"])
+    cards = plan["cards"]
+    kinds = [card["kind"] for card in cards]
+    if len(set(kinds)) != len(kinds) or any(kind not in CARD_RULES for kind in kinds):
+        raise ValueError("Plan contains a duplicate or unknown card kind")
+    write_json(root / "effective-plan.json", plan)
+    write_json(root / "copy.json", [{k: c[k] for k in ("kind", "title", "lines", "fact_ids")} for c in cards])
+    (root / "originals").mkdir(exist_ok=True)
+    write_json(root / "manifest.json", manifest)
+    return {"effective_plan": plan, "photo_for": overrides, "manifest": manifest}
+
+
+def _next_card(state: AgentState) -> Literal["render_card", "quality_check"]:
+    if len(state["manifest"]["rendered"]) < len(state["effective_plan"]["cards"]):
+        return "render_card"
+    return "quality_check"
+
+
+def _render_next(state: AgentState, runtime: Runtime[RunContext]):
+    ctx = runtime.context
+    manifest, product, plan = state["manifest"], state["product"], state["effective_plan"]
+    index = len(manifest["rendered"])
+    card = plan["cards"][index]
+    kind = card["kind"]
+    print(f"[{index + 1}/{len(plan['cards'])}] {kind}", flush=True)
+    assets = {a["id"]: a for a in product["assets"]}
+    asset = assets.get(card["asset_id"])
+    if not asset or not legal_asset_roles(plan, asset).intersection(CARD_RULES[kind][2]):
+        raise ValueError(f"Invalid selected reference for {kind}")
+    planned_asset = assets[state["original_plan"]["cards"][index]["asset_id"]]
+    cache = state["cache"]
+    rendered = _render(manifest["renderer"], ctx.root, product, card, asset, planned_asset,
+                       state["photo_for"], cache, ctx.cache_file)
+    manifest = dict(manifest, rendered=[*manifest["rendered"], rendered])
+    write_json(ctx.root / "manifest.json", manifest)
+    return {"manifest": manifest, "cache": cache}
+
+
+def _quality_check(state: AgentState, runtime: Runtime[RunContext]):
+    root = runtime.context.root
+    qa = check_set(state["product"], state["effective_plan"], root, state["manifest"]["rendered"])
+    write_json(root / "qa.json", qa)
+    manifest = dict(state["manifest"], qa_status="passed" if qa["passed"] else "failed")
+    write_json(root / "manifest.json", manifest)
+    if not qa["passed"]:
+        raise ValueError(f"Output failed QA: {qa['issues']}")
+    return {"manifest": manifest}
+
+
+def _after_qa(state: AgentState, runtime: Runtime[RunContext]) -> Literal["visual_review", "finish"]:
+    ctx = runtime.context
+    if ctx.request_review or (ctx.root / "visual-review.json").is_file() or (ctx.root / ".state/visual-reviews.json").is_file():
+        return "visual_review"
+    return "finish"
+
+
+def _visual_review(state: AgentState, runtime: Runtime[RunContext]):
+    ctx = runtime.context
+    manifest = dict(state["manifest"])
+    review = review_images(state["product"], state["effective_plan"], ctx.root, manifest["rendered"],
+                           cache_path=ctx.root / ".state/visual-reviews.json", request=ctx.request_review)
+    write_json(ctx.root / "visual-review.json", review)
+    manifest["visual_review_status"] = review["status"]
+    manifest.pop("visual_review_reason", None)
+    if "reason" in review:
+        manifest["visual_review_reason"] = review["reason"]
+    return {"manifest": manifest}
+
+
+def _load_archive(state: AgentState, runtime: Runtime[RunContext]):
+    root = runtime.context.root
+    manifest = _read(_local(root, "manifest.json"))
+    if manifest.get("status") != "complete":
+        raise ValueError("Visual review requires a completed output directory")
+    product = _read(_local(root, "product.json"))
+    if "effective_plan" in manifest or (root / "effective-plan.json").is_file():
+        plan = _read(_local(root, manifest.get("effective_plan", "effective-plan.json")))
+    else:
+        original = _read(_local(root, manifest.get("original_plan", "plan.json")))
+        plan, _ = _effective_plan(original, product, manifest.get("photo_for", []))
+    if manifest.get("sku") != product["sku"]:
+        raise ValueError("Archived SKU differs from the rendered set")
+    materials = {a["id"]: a["path"] for a in product["assets"]}
+    for item in manifest["rendered"]:
+        _verified(root, item["path"], item["sha256"])
+        reference = _local(root, materials[item["asset_id"]])
+        if item.get("reference", materials[item["asset_id"]]) != materials[item["asset_id"]]:
+            raise ValueError(f"Archived reference differs for {item['kind']}")
+        # prepare_product stores each supplier photo under its SHA-256 prefix.
+        digest = _sha(reference.read_bytes())
+        if not reference.stem.endswith("-" + digest[:16]):
+            raise ValueError(f"Archived reference digest differs for {item['kind']}")
+    return {"product": product, "effective_plan": plan, "manifest": manifest}
+
+
+def _finish(state: AgentState, runtime: Runtime[RunContext]):
+    root = runtime.context.root
+    manifest = dict(state["manifest"], status="complete")
+    write_json(root / "manifest.json", manifest)
+    print(f"Visual review: {manifest['visual_review_status']} {manifest.get('visual_review_reason', '')}".rstrip(),
+          flush=True)
+    if state["command"] == "run":
+        print(f"Saved {len(manifest['rendered'])} cards and QA to {root}", flush=True)
+    return {"manifest": manifest}
+
+
+def _build_agent():
+    graph = StateGraph(AgentState, context_schema=RunContext)
+    graph.add_node("load_product", _load_product)
+    graph.add_node("plan_cards", _plan_cards)
+    graph.add_node("select_photos", _select_photos)
+    graph.add_node("render_card", _render_next)
+    graph.add_node("quality_check", _quality_check)
+    graph.add_node("load_archive", _load_archive)
+    graph.add_node("visual_review", _visual_review)
+    graph.add_node("finish", _finish)
+    graph.add_conditional_edges(START, lambda state: state["command"], {"run": "load_product", "review": "load_archive"})
+    graph.add_edge("load_product", "plan_cards")
+    graph.add_edge("plan_cards", "select_photos")
+    graph.add_conditional_edges("select_photos", _next_card)
+    graph.add_conditional_edges("render_card", _next_card)
+    graph.add_conditional_edges("quality_check", _after_qa)
+    graph.add_edge("load_archive", "visual_review")
+    graph.add_edge("visual_review", "finish")
+    graph.add_edge("finish", END)
+    return graph.compile(name="ozon_agent")
+
+
+AGENT = _build_agent()
 
 
 def review_archive(directory):
     root = directory.resolve()
-    manifest_file = _local(root, "manifest.json")
+    _local(root, "manifest.json")
     if any(p.is_symlink() for p in root.rglob("*")):
         raise ValueError("Output directory must not contain symlinks")
     with locked(root / ".state" / "run.lock"):
-        manifest = _read(manifest_file)
-        if manifest.get("status") != "complete":
-            raise ValueError("Visual review requires a completed output directory")
-        product = _read(_local(root, "product.json"))
-        if "effective_plan" in manifest or (root / "effective-plan.json").is_file():
-            plan = _read(_local(root, manifest.get("effective_plan", "effective-plan.json")))
-        else:
-            original = _read(_local(root, manifest.get("original_plan", "plan.json")))
-            plan, _ = _effective_plan(original, product, manifest.get("photo_for", []))
-        if manifest.get("sku") != product["sku"]:
-            raise ValueError("Archived SKU differs from the rendered set")
-        materials = {a["id"]: a["path"] for a in product["assets"]}
-        for item in manifest["rendered"]:
-            _verified(root, item["path"], item["sha256"])
-            reference = _local(root, materials[item["asset_id"]])
-            if item.get("reference", materials[item["asset_id"]]) != materials[item["asset_id"]]:
-                raise ValueError(f"Archived reference differs for {item['kind']}")
-            # prepare_product stores each supplier photo under its SHA-256 prefix.
-            digest = _sha(reference.read_bytes())
-            if not reference.stem.endswith("-" + digest[:16]):
-                raise ValueError(f"Archived reference digest differs for {item['kind']}")
-        _visual_review(root, product, plan, manifest, request=True)
-        write_json(manifest_file, manifest)
-        return manifest
+        result = AGENT.invoke({"command": "review"}, context=RunContext(root, request_review=True))
+        return result["manifest"]
 
 
 def execute(args):
     input_bytes = args.input.read_bytes()
     evidence_bytes = args.evidence.read_bytes() if args.evidence else None
-    raw, evidence, base, signature = _inputs(args, input_bytes, evidence_bytes)
+    base, signature = _inputs(args, input_bytes, evidence_bytes)
     root = args.out.resolve()
     root.mkdir(parents=True, exist_ok=True)
     state = root / ".state"
@@ -295,55 +436,24 @@ def execute(args):
         if identity.exists() and _read(identity) != signature:
             raise ValueError("Run inputs changed; use a new output directory")
         write_json(identity, signature)
-        cache_file = state / "cache.json"
         manifest = dict(status="running", input=signature, analysis=args.analysis, renderer=args.renderer,
                         photo_for=sorted(set(args.photo_for)), rendered=[], qa_status="pending",
                         visual_review_status="pending")
         write_json(root / "manifest.json", manifest)
         write_json(root / "qa.json", {"status": "pending", "passed": False, "issues": []})
         try:
-            cache = _read(cache_file) if cache_file.is_file() else {}
             write_bytes(root / "collector.json", input_bytes)
             if evidence_bytes is not None:
                 write_bytes(root / "evidence.json", evidence_bytes)
-            product, plan = _prepare(args, root, raw, evidence, base, signature, cache, cache_file)
-            manifest.update(offer_id=product["offer_id"], source_url=product["source_url"], sku=product["sku"],
-                            selection_reason=product["selection_reason"])
-            original_plan = plan
-            plan, photo_for = _effective_plan(original_plan, product, args.photo_for)
-            write_json(root / "effective-plan.json", plan)
-            write_json(root / "copy.json", [{k: c[k] for k in ("kind", "title", "lines", "fact_ids")} for c in plan["cards"]])
-            manifest.update(original_plan="plan.json", effective_plan="effective-plan.json")
-            cards = plan["cards"]
-            kinds = [c["kind"] for c in cards]
-            if len(set(kinds)) != len(kinds) or any(kind not in CARD_RULES for kind in kinds):
-                raise ValueError("Plan contains a duplicate or unknown card kind")
-            assets = {a["id"]: a for a in product["assets"]}
-            (root / "originals").mkdir(exist_ok=True)
-            for index, card in enumerate(cards, start=1):
-                kind = card["kind"]
-                print(f"[{index}/{len(cards)}] {kind}", flush=True)
-                asset = assets.get(card["asset_id"])
-                if not asset or not legal_asset_roles(plan, asset).intersection(CARD_RULES[kind][2]):
-                    raise ValueError(f"Invalid selected reference for {kind}")
-                planned_asset = assets[original_plan["cards"][index - 1]["asset_id"]]
-                rendered = _render(args, root, product, card, asset, planned_asset, photo_for, cache, cache_file)
-                manifest["rendered"].append(rendered)
-                write_json(root / "manifest.json", manifest)
-            qa = check_set(product, plan, root, manifest["rendered"])
-            write_json(root / "qa.json", qa)
-            manifest["qa_status"] = "passed" if qa["passed"] else "failed"
-            if not qa["passed"]:
-                raise ValueError(f"Output failed QA: {qa['issues']}")
-            _visual_review(root, product, plan, manifest, request=args.visual_review)
-            manifest["status"] = "complete"
+            context = RunContext(root, request_review=args.visual_review, supplier_dir=base)
+            result = AGENT.invoke({"command": "run", "manifest": manifest}, context=context)
+            return result["manifest"]
         except Exception as exc:
+            # The most recently published node may contain cards rendered before the failing node.
+            manifest = _read(root / "manifest.json")
             manifest.update(status="failed", error=type(exc).__name__)
-            raise
-        finally:
             write_json(root / "manifest.json", manifest)
-        print(f"Saved {len(cards)} cards and QA to {root}", flush=True)
-        return manifest
+            raise
 
 
 def main(argv=None):

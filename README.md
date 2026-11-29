@@ -66,7 +66,9 @@ Flare 收到分别标记编号的参考图和成图，输出含两个编号、�
 | 每张云端图如何提交、领取与恢复 | [NervGate 调用](pipeline/nervgate.py) | `originals/`、运行目录中的私有状态 |
 | 商品主体、俄语和尺寸如何排版 | [图片渲染](pipeline/render.py) | `images/` 下的最终 PNG |
 | 如何核对成图主体、文案、版式和尺寸数值 | [质检](pipeline/quality.py) · [成图核验回执](pipeline/image_review.py) · [成图数字 OCR](pipeline/caption_ocr.py) | `qa.json`、`visual-review.json`、`visual-evidence/` |
-| 从命令行如何贯通这些步骤 | [运行流程](pipeline/run.py) · [命令入口](pipeline/__main__.py) | `manifest.json` |
+| 从命令行如何贯通这些步骤 | [LangGraph 运行流程](pipeline/run.py) · [命令入口](pipeline/__main__.py) | `manifest.json` |
+
+`run` 和 `review` 共用一个 LangGraph。生成分支逐张排版后执行 QA，归档分支校验已有成图后直接复核。同一输出目录中的缓存与云端操作收据支持跨进程恢复。[流程图与恢复机制](docs/superpowers/plans/2026-11-29-tech-001.md#langgraph-流程)
 
 面试时可以从尺寸图的数值入手。最终文案通过 `f8` 找到事实，再按来源 ID 回到供应商参数图。将输入中的本体尺寸与包装字段作对照，可解释规划器为何只接受牌身数值。图片恢复、错误输入、俄语排版等行为都有独立测试，可按功能单独运行，例如 `python -m unittest discover -s tests -p 'test_nervgate.py' -v`。[尺寸图](samples/wpt-red/run/images/dimensions.png) · [文案](samples/wpt-red/run/copy.json) · [事实](samples/wpt-red/run/facts.json) · [来源](samples/wpt-red/input/evidence.json)
 
