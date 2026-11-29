@@ -207,7 +207,7 @@ class ReviewResumeTests(unittest.TestCase):
         with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}, clear=True), \
                 patch("pipeline.run.render_card", side_effect=AssertionError("regenerated final")), \
                 patch("pipeline.run.make_plan", side_effect=AssertionError("reran analysis")), \
-                patch("pipeline.llm.chat", side_effect=AssertionError("called Kimi")), \
+                patch("pipeline.llm.chat", side_effect=AssertionError("called the reasoning model")), \
                 patch("pipeline.quality.review_card", side_effect=self.compare) as service:
             self.assertEqual(run.main(["review", "--out", str(self.out)]), 0)
             self.assertEqual(service.call_count, 3)

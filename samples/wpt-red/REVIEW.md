@@ -33,7 +33,9 @@
 
 程序从成图像素的三个区域分别核对尺寸正文 `88 × 63 мм`、图示横轴 `63 мм` 和纵轴 `88 мм`。在另一次真实对照中，正文首个数值从 `88` 改为 `98`，Flare 仍给文案 `PASS` 并复述 `88 × 63 мм`。本地 OCR 从修改后的 PNG 读回 `98 × 63 мм`，数字核对将该图置为 `review`。回归测试覆盖模型漏报、实际 PNG 读数和两轴核对。[成图数字回归测试](../../tests/test_caption_ocr.py)
 
-来源图片另做了一次商品图角色对照。两份附件都使用已确认的红色 SKU 原图，以不同编号分别作为参考与候选。Flare 回执读回两个编号、牌面设计和商标，商品图角色核验通过。这次对照的范围限于同图角色验证，跨 SKU 区分能力仍待测试。Kimi 用于初提取、规划和纯文本译文核对，视觉核验由 Flare 和本地 OCR 完成。[原图](input/media/red-sku.jpg) · [来源核验记录](source-check/result.json) · [来源核验回执](source-check/source-visual-evidence/e8c056781f4fef4c3c2cb02c440dc3f56f5859dd5b3f7ffbf56b4c5b2f52a269.png)
+来源图片另做了一次商品图角色对照。两份附件都使用已确认的红色 SKU 原图，以不同编号分别作为参考与候选。Flare 回执读回两个编号、牌面设计和商标，商品图角色核验通过。这次对照的范围限于同图角色验证，跨 SKU 区分能力仍待测试。[原图](input/media/red-sku.jpg) · [来源核验记录](source-check/result.json) · [来源核验回执](source-check/source-visual-evidence/e8c056781f4fef4c3c2cb02c440dc3f56f5859dd5b3f7ffbf56b4c5b2f52a269.png)
+
+归档中的首版规划使用 Kimi。新运行的初提取、规划和纯文本译文核对使用 `gpt-6.2-astra`。视觉核验由 `GPT-Image-2.5-Flare` 和本地 OCR 完成。[首版规划](run/plan.json) · [当前推理配置](../../README.md#使用模型理解商品与生成图片)
 
 ## 与 Ozon 参考的差距
 

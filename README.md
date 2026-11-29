@@ -25,7 +25,15 @@ Windows PowerShell 可用 `.venv\Scripts\Activate.ps1` 激活环境。俄语排�
 
 ## 使用模型理解商品与生成图片
 
-将 `.env.example` 复制为项目根目录的 `.env`。`REASONING_BASE_URL`、`REASONING_API_KEY`、`REASONING_MODEL` 配置支持图片输入的 Kimi 聊天服务。`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。可通过 `IMAGE_MODEL` 选择商品原图生成模型，默认 `GPT-Image-2.5-Flare`。来源图片和成图的视觉核验均固定使用 `GPT-Image-2.5-Flare`。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://www.nervgate.com/v1`，客户端通过流式 `/responses` 调用 `gpt-6.2-astra`。Key 需要拥有该型号的权限。`REASONING_MODEL` 可留空，也可填写精确型号 `gpt-6.2-astra`。[推理客户端](pipeline/llm.py)
+
+`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。若同一个 Key 同时拥有推理型号和生图权限，可将它分别填入两个变量。`IMAGE_MODEL` 用于选择商品原图生成模型，默认 `GPT-Image-2.5-Flare`。来源图片和成图的视觉核验固定使用 `GPT-Image-2.5-Flare`。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+
+验证推理服务的文字和图片输入。
+
+```bash
+python scripts/verify_api.py
+```
 
 ```bash
 python -m pipeline run \
@@ -34,7 +42,9 @@ python -m pipeline run \
   --analysis model --renderer nervgate --visual-review --out outputs/wpt-cloud
 ```
 
-Kimi 读取商品材料和实际图片，负责初提取、规划和纯文本译文核对。输入包含已核对的双语事实时，程序保留对应译文。对普通采集导出中的候选图片角色和图片事实，Flare 独立比对参考与来源图片，程序在本地读回复核回执。OCR 类事实的云端复核提示隐藏候选抄录内容，程序将回执中的读数与候选原文比对。生图服务接收商品参考图，俄语标题、数字与单位由本地排版绘制。
+新运行由 Astra 读取商品材料和实际图片，负责初提取、规划和纯文本译文核对。红色 WPT 样例保留了使用 Kimi 完成的首版规划。输入包含已核对的双语事实时，程序保留对应译文。对普通采集导出中的候选图片角色和图片事实，Flare 独立比对参考与来源图片，程序在本地读回复核回执。OCR 类事实的云端复核提示隐藏候选抄录内容，程序将回执中的读数与候选原文比对。生图服务接收商品参考图，俄语标题、数字与单位由本地排版绘制。[样例验收记录](samples/wpt-red/REVIEW.md)
+
+`--analysis model` 会在 `plan.json` 和 `manifest.json` 的 `reasoning_model` 字段记录规划型号。旧规划若已有云端图或回执，可通过 `review` 复查原归档。要用 Astra 为同一 SKU 重新规划，指定新的 `--out` 即可。
 
 遇到中断，在同一目录重跑同一命令。同一张图通过原操作编号恢复。新商品、新 SKU 或改变输入时请使用新目录。若比对发现某张云端图改变了商品细节，可给同一命令加 `--photo-for detail`，按选定角色改用原始素材排版；也可明确指定经核对的同款素材。完整保留每次重跑需要的修正参数，样例使用 `--photo-for detail --photo-for dimensions --photo-for function=red-deck`。首次自动规划保存在 `plan.json`，采用修正后的规划在 `effective-plan.json`，全部云端原图在 `originals/`。
 
@@ -61,7 +71,7 @@ Flare 收到分别标记编号的参考图和成图，输出含两个编号、�
 | 想检查的功能 | 代码入口 | 运行后查看 |
 | --- | --- | --- |
 | 某张照片或某项规格来自哪个 SKU | [商品导入](pipeline/product.py) | `product.json`、本地素材 |
-| 哪些事实可用，哪些卖点或图型被省略 | [事实与套图规划](pipeline/planning.py) · [Kimi 客户端](pipeline/llm.py) · [来源图片核验](pipeline/source_review.py) | `facts.json`、`plan.json`、`source-visual-evidence/` |
+| 哪些事实可用，哪些卖点或图型被省略 | [事实与套图规划](pipeline/planning.py) · [Astra 推理客户端](pipeline/llm.py) · [来源图片核验](pipeline/source_review.py) | `facts.json`、`plan.json`、`source-visual-evidence/` |
 | 一段俄语对应哪条证据 | [文案与分图](pipeline/planning.py) | `copy.json` 的事实 ID 对照 `facts.json` 中的来源 ID |
 | 每张云端图如何提交、领取与恢复 | [NervGate 调用](pipeline/nervgate.py) | `originals/`、运行目录中的私有状态 |
 | 商品主体、俄语和尺寸如何排版 | [图片渲染](pipeline/render.py) | `images/` 下的最终 PNG |

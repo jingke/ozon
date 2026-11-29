@@ -148,7 +148,7 @@ class QualityTests(unittest.TestCase):
                         readable=True, reader="tesseract")
 
         with patch("pipeline.quality.review_card", compare), \
-                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called Kimi")):
+                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called the reasoning model")):
             result = review_images(self.product, self.plan, self.root, self.rendered)
         self.assertEqual(seen, [("original.png", "hero.png"), ("original.png", "dims.png")])
         self.assertEqual((result["method"], result["model"], result["protocol"], result["status"]),
@@ -157,6 +157,6 @@ class QualityTests(unittest.TestCase):
 
     def test_verdict_without_image_evidence_never_passes(self):
         with patch("pipeline.quality.review_card", return_value={"decision": "pass"}), \
-                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called Kimi")):
+                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called the reasoning model")):
             with self.assertRaisesRegex(ValueError, "hero"):
                 review_images(self.product, self.plan, self.root, self.rendered)

@@ -53,7 +53,7 @@ class PlanningTests(unittest.TestCase):
                 self.assertEqual([p.name for p in images], [a["path"] for a in self.product["assets"]])
                 first = False
             else:
-                self.assertEqual(images, [], "Kimi received images for candidate verification")
+                self.assertEqual(images, [], "Translation verification must use text-only inputs")
             for path in images:
                 with Image.open(path) as im:
                     im.verify()

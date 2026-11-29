@@ -72,6 +72,73 @@ class RunTests(unittest.TestCase):
             with Image.open(self.out / item["path"]) as im:
                 self.assertEqual(im.size, (900, 1200))
 
+    def replace_cached_model(self, name):
+        plan = self.data("plan.json")
+        if name is None:
+            plan.pop("reasoning_model", None)
+        else:
+            plan["reasoning_model"] = name
+        file = self.out / "plan.json"
+        file.write_text(json.dumps(plan))
+        cache = self.data(".state/cache.json")
+        cache["plan"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        (self.out / ".state/cache.json").write_text(json.dumps(cache))
+
+    def test_model_plan_provenance_replans_legacy_then_reuses_astra(self):
+        args = run.parser().parse_args(self.args)
+        args.analysis = "model"
+        with patch("pipeline.planning._model_json", return_value={"facts":[], "cards":[]}) as extractor:
+            run.execute(args)
+            for previous in (None, "k3"):
+                self.replace_cached_model(previous)
+                with self.subTest(previous=previous):
+                    extractor.reset_mock()
+                    manifest = run.execute(args)
+                    run.execute(args)
+                    extractor.assert_called_once()
+                    self.assertEqual(manifest.get("reasoning_model"), "gpt-6.2-astra")
+                    for file in ("plan.json", "effective-plan.json"):
+                        self.assertEqual(self.data(file)["reasoning_model"], "gpt-6.2-astra")
+
+    def test_missing_hidden_plan_record_still_protects_a_paid_model_archive(self):
+        args = run.parser().parse_args(self.args)
+        args.analysis = "model"
+        with patch("pipeline.planning._model_json", return_value={"facts":[], "cards":[]}):
+            run.execute(args)
+        self.replace_cached_model(None)
+        (self.out / ".state/cache.json").unlink()
+        operation = self.out / ".state/operations/hero/state.json"
+        operation.parent.mkdir(parents=True)
+        operation.write_text('{"operation":"unresolved"}')
+        before = (self.out / "manifest.json").read_bytes()
+        with patch("pipeline.run.make_plan", side_effect=AssertionError("replanned protected archive")):
+            with self.assertRaisesRegex(ValueError, "new output directory"):
+                run.execute(args)
+        self.assertEqual(before, (self.out / "manifest.json").read_bytes())
+
+    def test_model_mismatch_protects_historical_paid_run_and_archived_review(self):
+        args = run.parser().parse_args(self.args)
+        args.analysis = "model"
+        with patch("pipeline.planning._model_json", return_value={"facts":[], "cards":[]}):
+            run.execute(args)
+        self.replace_cached_model("old-model")
+        manifest = self.data("manifest.json")
+        manifest.pop("reasoning_model", None)
+        (self.out / "manifest.json").write_text(json.dumps(manifest))
+        operation = self.out / ".state/operations/hero/state.json"
+        operation.parent.mkdir(parents=True)
+        operation.write_text('{"operation":"existing"}')
+        saved = {p:p.read_bytes() for p in self.out.rglob("*") if p.is_file()}
+        with patch("pipeline.run.make_plan", side_effect=AssertionError("replanned paid archive")):
+            with self.assertRaisesRegex(ValueError, "new output directory"):
+                run.execute(args)
+            for path, data in saved.items():
+                self.assertEqual(path.read_bytes(), data, str(path))
+            with patch("pipeline.run.review_images", return_value={"status":"review"}):
+                reviewed = run.review_archive(self.out)
+            self.assertEqual(reviewed["status"], "complete")
+            self.assertNotIn("reasoning_model", reviewed)
+
     def test_changed_sidecar_image_protects_completed_run(self):
         self.assertEqual(self.cli().returncode, 0)
         before = (self.out / "manifest.json").read_bytes()

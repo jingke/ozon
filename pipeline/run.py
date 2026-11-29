@@ -126,11 +126,33 @@ def _verified(root, relative, expected_hash):
     return path
 
 
+def _check_cached_model(root, model):
+    cache_file = root / ".state" / "cache.json"
+    cache = _read(cache_file) if cache_file.is_file() else {}
+    if "plan" in cache:
+        plan = _read(_verified(root, "plan.json", cache["plan"]))
+        if plan.get("reasoning_model") == model:
+            return
+    elif not (root / "plan.json").is_file():
+        return
+    # Reject before replacing any published metadata so the historical review route remains available.
+    state = root / ".state"
+    paid_operations = any(state.glob("*operations/*/state.json"))
+    saved_reports = any(root.glob("*visual-evidence/*.png"))
+    if cache.get("cloud_originals") or paid_operations or saved_reports:
+        raise ValueError(f"Existing image operations belong to a plan with different or unknown reasoning-model "
+                         f"provenance. Use a new output directory for {model}, or review this archive.")
+    if "plan" in cache:
+        del cache["plan"]
+        write_json(cache_file, cache)
+
+
 @dataclass(frozen=True)
 class RunContext:
     root: Path
     request_review: bool
     supplier_dir: Path | None = None
+    reasoning_model: str | None = None
 
     @property
     def cache_file(self):
@@ -195,6 +217,8 @@ def _plan_cards(state: AgentState, runtime: Runtime[RunContext]):
         issues = source_evidence_issues(product, plan, root)
         if issues:
             raise ValueError(f"Plan failed Image 2.5 source verification: {issues[0][1]}")
+        if ctx.reasoning_model is not None:
+            plan = dict(plan, reasoning_model=ctx.reasoning_model)
         write_json(root / "plan.json", plan)
         cache["plan"] = _sha((root / "plan.json").read_bytes())
         write_json(ctx.cache_file, cache)
@@ -276,6 +300,8 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
 def _select_photos(state: AgentState, runtime: Runtime[RunContext]):
     root = runtime.context.root
     manifest = dict(state["manifest"], original_plan="plan.json", effective_plan="effective-plan.json")
+    if runtime.context.reasoning_model is not None:
+        manifest["reasoning_model"] = state["original_plan"]["reasoning_model"]
     plan, overrides = _effective_plan(state["original_plan"], state["product"], manifest["photo_for"])
     cards = plan["cards"]
     kinds = [card["kind"] for card in cards]
@@ -435,6 +461,11 @@ def execute(args):
             raise ValueError("Output state belongs to an unknown run")
         if identity.exists() and _read(identity) != signature:
             raise ValueError("Run inputs changed; use a new output directory")
+        reasoning_model = None
+        if args.analysis == "model":
+            from .llm import MODEL
+            reasoning_model = MODEL
+            _check_cached_model(root, reasoning_model)
         write_json(identity, signature)
         manifest = dict(status="running", input=signature, analysis=args.analysis, renderer=args.renderer,
                         photo_for=sorted(set(args.photo_for)), rendered=[], qa_status="pending",
@@ -445,7 +476,8 @@ def execute(args):
             write_bytes(root / "collector.json", input_bytes)
             if evidence_bytes is not None:
                 write_bytes(root / "evidence.json", evidence_bytes)
-            context = RunContext(root, request_review=args.visual_review, supplier_dir=base)
+            context = RunContext(root, request_review=args.visual_review, supplier_dir=base,
+                                 reasoning_model=reasoning_model)
             result = AGENT.invoke({"command": "run", "manifest": manifest}, context=context)
             return result["manifest"]
         except Exception as exc:
