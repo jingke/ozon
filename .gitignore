@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 inputs/images/
 outputs/
+.state/
+.pytest_cache/

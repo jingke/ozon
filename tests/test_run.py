@@ -1,0 +1,175 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from PIL import Image, ImageDraw
+
+from pipeline import run
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+class RunTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.out = self.tmp / "result"
+        self.input = self.tmp / "export.json"
+        side = self.tmp / "evidence"
+        side.mkdir()
+        self.side = side / "audit.json"
+        photo = Image.new("RGB", (64, 64), "white")
+        ImageDraw.Draw(photo).ellipse((8, 10, 50, 52), fill="red")
+        self.photo = side / "piece.png"
+        photo.save(self.photo)
+        self.url = "https://detail.1688.com/offer/123.html"
+        raw = {"offerId": "123", "productName": "红色杯", "sourceUrl": self.url,
+               "skuList": [{"name": "红色", "_skuId": "101", "_skuImage": "https://a.alicdn.com/red.png"}]}
+        self.input.write_text(json.dumps([dict(raw, offerId="999"), raw]))
+        self.side.write_text(json.dumps({
+            "offer_id": "123", "sku": "101", "selection_reason": "原图红色",
+            "assets": [{"id": "piece", "role": "sku", "file": "piece.png", "source_url": "https://a.alicdn.com/red.png"}],
+            "observations": [
+                {"id": "name", "kind": "text", "text": "杯", "ru": "Чашка", "fact_kind": "identity"},
+                {"id": "cup", "kind": "text", "text": "用于喝茶", "ru": "Для чая", "fact_kind": "function"},
+            ],
+        }))
+        self.args = ["run", "--input", str(self.input), "--sku", "101", "--url", self.url,
+                     "--evidence", str(self.side), "--out", str(self.out), "--analysis", "evidence",
+                     "--renderer", "local"]
+
+    def cli(self, *extra):
+        return subprocess.run([sys.executable, "-m", "pipeline", *self.args, *extra], cwd=REPO,
+                              env={**os.environ, "PYTHON_DOTENV_DISABLED": "1"},
+                              text=True, capture_output=True)
+
+    def data(self, name):
+        return json.loads((self.out / name).read_text())
+
+    def test_real_cli_builds_checked_set_for_exact_offer_and_evidence_directory(self):
+        result = self.cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("hero", result.stdout)
+        self.assertIn("function", result.stdout)
+        for path in ("collector.json", "evidence.json", "product.json", "facts.json", "plan.json", "copy.json", "qa.json", "manifest.json"):
+            self.assertTrue((self.out / path).is_file(), path)
+        self.assertEqual((self.out / "collector.json").read_bytes(), self.input.read_bytes())
+        self.assertEqual((self.out / "evidence.json").read_bytes(), self.side.read_bytes())
+        self.assertTrue(self.data("qa.json")["passed"])
+        manifest = self.data("manifest.json")
+        self.assertEqual(manifest["status"], "complete")
+        self.assertEqual(manifest["visual_review_status"], "pending")
+        for item in manifest["rendered"]:
+            self.assertTrue((self.out / item["original"]).is_file())
+            with Image.open(self.out / item["path"]) as im:
+                self.assertEqual(im.size, (900, 1200))
+
+    def test_changed_sidecar_image_protects_completed_run(self):
+        self.assertEqual(self.cli().returncode, 0)
+        before = (self.out / "manifest.json").read_bytes()
+        Image.new("RGB", (64, 64), "green").save(self.photo)
+        self.assertNotEqual(self.cli().returncode, 0)
+        self.assertEqual((self.out / "manifest.json").read_bytes(), before)
+
+    def test_wrong_source_link_and_unowned_output_are_rejected(self):
+        self.args[self.args.index("--url") + 1] = self.url.replace("detail.1688.com", "example.org")
+        self.assertNotEqual(self.cli().returncode, 0)
+        self.args[self.args.index("--url") + 1] = self.url
+        self.out.mkdir(exist_ok=True)
+        (self.out / "private.txt").write_text("keep")
+        self.assertNotEqual(self.cli().returncode, 0)
+        self.assertEqual((self.out / "private.txt").read_text(), "keep")
+
+    def test_unrelated_sku_cloud_prompt_does_not_introduce_poker_brand(self):
+        prompts = []
+        def cloud(prompt, reference, target, state):
+            prompts.append(prompt)
+            with Image.open(reference) as image:
+                image.save(target)
+            return {"status":"delivered","model":"test-model"}
+        self.args[-1] = "nervgate"
+        with patch("pipeline.run.generate_image", cloud):
+            run.execute(run.parser().parse_args(self.args))
+        self.assertTrue(prompts)
+        self.assertFalse(any("WPT" in p for p in prompts))
+
+    def test_cli_accepts_gallery_confirmed_by_independent_sku_review(self):
+        prepare = run.prepare_product
+        plan_for = run.make_plan
+        def prepare_with_gallery(*args, **kwargs):
+            product = prepare(*args, **kwargs)
+            product["assets"][0]["role"] = "gallery"
+            return product
+        def reviewed(product, root, *, mode):
+            as_selected = dict(product, assets=[dict(product["assets"][0], role="sku")])
+            result = plan_for(as_selected, root, mode=mode)
+            result["asset_roles"] = {"piece":{"role":"product","basis":"matching red cup and printed SKU",
+                                              "sku_label":"101","verified":True}}
+            return result
+        with patch("pipeline.run.prepare_product", prepare_with_gallery), patch("pipeline.run.make_plan", reviewed):
+            run.execute(run.parser().parse_args(self.args))
+        self.assertTrue(self.data("qa.json")["passed"])
+
+    def test_cloud_resume_reuses_prepared_product_plan_and_relayouts_without_resubmission(self):
+        self.args[-1] = "nervgate"
+        calls = []
+        def cloud(prompt, reference, target, state):
+            calls.append((target.stem, state))
+            if target.stem == "function" and len(calls) == 2:
+                raise RuntimeError("retry same operation")
+            state.mkdir(parents=True, exist_ok=True)
+            with Image.open(reference) as photo:
+                photo.save(target)
+            return {"operation": target.stem + "-operation", "status": "delivered"}
+        with patch("pipeline.run.generate_image", cloud):
+            with self.assertRaisesRegex(RuntimeError, "same operation"):
+                run.execute(run.parser().parse_args(self.args))
+            self.assertFalse(self.data("qa.json")["passed"])
+            self.assertEqual(self.data("manifest.json")["status"], "failed")
+            first_raw = (self.out / "originals/hero.png").read_bytes()
+            with patch("pipeline.run.prepare_product", side_effect=AssertionError("downloaded again")), \
+                 patch("pipeline.run.make_plan", side_effect=AssertionError("planned again")):
+                run.execute(run.parser().parse_args([*self.args, "--photo-for", "hero"]))
+        self.assertEqual([c[0] for c in calls], ["hero", "function", "function"])
+        self.assertEqual(calls[1][1], calls[2][1])
+        self.assertEqual((self.out / "originals/hero.png").read_bytes(), first_raw)
+        hero = self.data("manifest.json")["rendered"][0]
+        self.assertEqual(hero["method"], "source_photo")
+        self.assertEqual(hero["original"], "originals/hero.png")
+        self.assertTrue(self.data("qa.json")["passed"])
+
+    def test_corrupted_cached_raw_can_only_recover_with_its_saved_operation(self):
+        self.args[-1] = "nervgate"
+        calls = []
+        def cloud(prompt, reference, target, state):
+            state.mkdir(parents=True, exist_ok=True)
+            (state / "state.json").write_text('{"operation": "previous"}')
+            with Image.open(reference) as im:
+                im.save(target)
+            calls.append(target.stem)
+            return {"status": "delivered"}
+        args = run.parser().parse_args(self.args)
+        with patch("pipeline.run.generate_image", cloud):
+            run.execute(args)
+            (self.out / "originals/hero.png").write_bytes(b"broken")
+            run.execute(args)
+            self.assertEqual(calls, ["hero", "function", "hero"])
+            (self.out / "originals/hero.png").unlink()
+            (self.out / ".state/operations/hero/state.json").unlink()
+            with self.assertRaises(ValueError):
+                run.execute(args)
+            self.assertEqual(calls, ["hero", "function", "hero"])
+
+    def test_invalid_photo_override_clears_previous_qa_on_a_matching_rerun(self):
+        self.assertEqual(self.cli().returncode, 0)
+        result = self.cli("--photo-for", "scene")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.data("qa.json")["passed"])
+        self.assertEqual(self.data("manifest.json")["status"], "failed")

@@ -1,0 +1,14 @@
+{
+  "method": "multimodal",
+  "status": "unavailable",
+  "cards": [],
+  "pending": [
+    "hero",
+    "detail",
+    "benefit",
+    "function",
+    "dimensions",
+    "scene"
+  ],
+  "reason": "provider HTTP 429"
+}

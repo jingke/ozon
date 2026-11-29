@@ -1,0 +1,306 @@
+"""Run one collector export through evidence-based planning, rendering and review."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .nervgate import generate_image
+from .planning import CARD_RULES, legal_asset_roles, make_plan
+from .product import prepare_product
+from .quality import card_heading, check_set, review_images
+from .render import render_card
+from .storage import locked, write_bytes, write_json
+
+
+def parser():
+    command = argparse.ArgumentParser(prog="python -m pipeline")
+    run = command.add_subparsers(required=True).add_parser("run", help="Generate an Ozon image set")
+    run.add_argument("--input", type=Path, required=True, help="Collector export JSON")
+    run.add_argument("--sku", required=True)
+    selection = run.add_mutually_exclusive_group()
+    selection.add_argument("--offer", help="1688 offer ID")
+    selection.add_argument("--url", help="1688 offer URL corresponding to the collector export")
+    run.add_argument("--evidence", type=Path)
+    run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--analysis", choices=("evidence", "model"), default="model")
+    run.add_argument("--renderer", choices=("local", "nervgate"), default="nervgate")
+    run.add_argument("--photo-for", action="append", default=[], metavar="KIND[=ASSET_ID]",
+                     help="Typeset the planned supplier photo or a verified alternate for this card (repeatable)")
+    run.add_argument("--visual-review", action="store_true")
+    return command
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _local(root, relative):
+    if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
+        raise ValueError(f"Expected a relative file path: {relative!r}")
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError(f"Missing or out-of-root file: {relative}")
+    return path
+
+
+def _offer(url):
+    parts = urlsplit(url)
+    match = re.fullmatch(r"/offer/(\d+)\.html", parts.path)
+    if (parts.scheme not in ("http", "https") or parts.hostname != "detail.1688.com" or
+            parts.username is not None or parts.password is not None or parts.port is not None or not match):
+        raise ValueError("Expected a detail.1688.com/offer/<id>.html product URL")
+    return match[1]
+
+
+def _inputs(args, input_bytes, evidence_bytes):
+    raw = json.loads(input_bytes.decode("utf-8-sig"))
+    offer = _offer(args.url) if args.url else args.offer
+    rows = raw if isinstance(raw, list) else [raw]
+    selected = [r for r in rows if isinstance(r, dict) and (offer is None or str(r.get("offerId")) == offer)]
+    if len(selected) != 1:
+        raise ValueError("Select one unique 1688 offer from the collector export")
+    row = selected[0]
+    if _offer(row.get("sourceUrl", "")) != str(row.get("offerId")):
+        raise ValueError("Collector offer ID and source URL disagree")
+    evidence = json.loads(evidence_bytes.decode("utf-8-sig")) if evidence_bytes is not None else None
+    base = (args.evidence or args.input).resolve().parent
+    local_hashes = {}
+    if evidence is not None:
+        if not isinstance(evidence, dict):
+            raise ValueError("Evidence must be a JSON object")
+        for asset in evidence.get("assets", []):
+            file = asset["file"]
+            local_hashes[file] = _sha(_local(base, file).read_bytes())
+    fingerprint = {"collector_sha256": _sha(input_bytes), "sku": args.sku, "offer": str(row["offerId"]),
+                   "analysis": args.analysis, "renderer": args.renderer, "local_assets_sha256": local_hashes,
+                   "evidence_sha256": _sha(evidence_bytes) if evidence_bytes is not None else None}
+    return raw, evidence, base, fingerprint
+
+
+ROLE_PROMPTS = {
+    "hero": "Show the entire selected product, with a clear silhouette in a quiet studio.",
+    "detail": "Use the close-up and crop shown in the reference; reveal that exact visible surface or detail.",
+    "benefit": "Show the visually supported feature clearly using the supplied product and the same physical configuration.",
+    "function": "Present the supported use exactly as pictured; do not invent a mechanism, performance effect or extra hands.",
+    "dimensions": "Show the measured object straight on, without perspective exaggeration, arrows or scales.",
+    "scene": "Retain the authentic use environment, scale, objects and action visible in the source photo.",
+}
+
+
+def _prompt(product, card):
+    return (
+        "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. "
+        + ROLE_PROMPTS[card["kind"]] +
+        " Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, "
+        "existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. Do not add accessories, "
+        "pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half "
+        "with space around it, on a simple neutral background consistent with the reference. Leave the lower "
+        "quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese "
+        "marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified "
+        "copy describe the subject; do not draw this copy: " +
+        json.dumps({"sku": product["sku"], "title": card["title"], "facts": card["lines"]}, ensure_ascii=False)
+    )
+
+
+def _verified(root, relative, expected_hash):
+    path = _local(root, relative)
+    if _sha(path.read_bytes()) != expected_hash:
+        raise ValueError(f"Cached artifact changed: {relative}. Use a new output directory")
+    return path
+
+
+def _prepare(args, root, raw, evidence, base, signature, cache, cache_file):
+    if "product" in cache:
+        product = _read(_verified(root, "product.json", cache["product"]))
+        for asset in product["assets"]:
+            _verified(root, asset["path"], cache["materials"][asset["id"]])
+    else:
+        print("Preparing selected SKU and source images…", flush=True)
+        product = prepare_product(raw, args.sku, base, root / "materials", offer=signature["offer"], evidence=evidence)
+        materials = {a["id"]: _sha(_local(root, a["path"]).read_bytes()) for a in product["assets"]}
+        write_json(root / "product.json", product)
+        cache.update(product=_sha((root / "product.json").read_bytes()), materials=materials)
+        write_json(cache_file, cache)
+    if "plan" in cache:
+        plan = _read(_verified(root, "plan.json", cache["plan"]))
+    else:
+        print(f"Planning Russian cards ({args.analysis})…", flush=True)
+        plan = make_plan(product, root, mode=args.analysis)
+        write_json(root / "plan.json", plan)
+        cache["plan"] = _sha((root / "plan.json").read_bytes())
+        write_json(cache_file, cache)
+    write_json(root / "facts.json", plan["facts"])
+    return product, plan
+
+
+def _effective_plan(plan, product, specifications):
+    overrides = {}
+    by_kind = {c["kind"]: c for c in plan["cards"]}
+    assets = {a["id"]: a for a in product["assets"]}
+    sources = {s["id"]: s for s in product["sources"]}
+    facts = {f["id"]: f for f in plan["facts"]}
+    for spec in specifications:
+        kind, separator, selected = spec.partition("=")
+        if kind not in by_kind or (separator and not selected):
+            raise ValueError(f"Invalid source photo override: {spec}")
+        card = by_kind[kind]
+        asset_id = selected if separator else card["asset_id"]
+        if kind in overrides and overrides[kind] != asset_id:
+            raise ValueError(f"Conflicting source photo overrides for {kind}")
+        asset = assets.get(asset_id)
+        if not asset or not legal_asset_roles(plan, asset).intersection(CARD_RULES[kind][2]):
+            raise ValueError(f"Photo {asset_id} is not verified for {kind}")
+        if asset_id != card["asset_id"]:
+            for fact_id in card["fact_ids"]:
+                bindings = {sources[i].get("asset_id") for i in facts[fact_id]["source_ids"]}
+                if bindings and None not in bindings and asset_id not in bindings:
+                    raise ValueError(f"Photo {asset_id} is not the evidence for {kind} fact {fact_id}")
+        overrides[kind] = asset_id
+    cards = [dict(c, asset_id=overrides.get(c["kind"], c["asset_id"])) for c in plan["cards"]]
+    for card in cards:
+        if card["kind"] == "function" and card["title"] == CARD_RULES["function"][0]:
+            card["title"] = card_heading("function", card["lines"])
+    return dict(plan, cards=cards), overrides
+
+
+def _render(args, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
+    kind = card["kind"]
+    reference = _local(root, asset["path"])
+    cloud = args.renderer == "nervgate" and kind not in photo_for
+    raw_name = f"originals/{kind}.png"
+    cached = cache.setdefault("cloud_originals", {}).get(kind)
+    operation = root / ".state" / "operations" / kind
+    if cached:
+        try:
+            _verified(root, raw_name, cached["sha256"])
+        except ValueError:
+            if not (operation / "state.json").is_file():
+                raise ValueError(f"Cannot restore {kind} without its saved operation")
+            generate_image(cached["prompt"], _local(root, planned_asset["path"]), root / raw_name, operation)
+            _verified(root, raw_name, cached["sha256"])
+    prompt = _prompt(product, card)
+    if cloud and not cached:
+        state = generate_image(prompt, reference, root / raw_name, operation)
+        cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
+                  "status": state.get("status"), "prompt": prompt}
+        cache["cloud_originals"][kind] = cached
+        write_json(cache_file, cache)
+    if cloud:
+        source = root / raw_name
+        method = "nervgate"
+    else:
+        source = reference
+        method = "source_photo"
+        if not cached:
+            raw_name = f"originals/{kind}-source{reference.suffix}"
+            write_bytes(root / raw_name, reference.read_bytes())
+    target = f"images/{kind}.png"
+    metrics = render_card(card, source, root / target, cloud=cloud)
+    result = {"kind": kind, "path": target, "asset_id": asset["id"], "method": method, "reference": asset["path"],
+              "original": raw_name, "metrics": metrics, "sha256": _sha((root / target).read_bytes())}
+    result.update(planned_asset_id=planned_asset["id"], planned_reference=planned_asset["path"])
+    if cached:
+        result["cloud_original"] = dict(cached, path=raw_name, reference=planned_asset["path"])
+    return result
+
+
+def execute(args):
+    input_bytes = args.input.read_bytes()
+    evidence_bytes = args.evidence.read_bytes() if args.evidence else None
+    raw, evidence, base, signature = _inputs(args, input_bytes, evidence_bytes)
+    root = args.out.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    state = root / ".state"
+    identity = state / "input.json"
+    if state.is_symlink() or (not identity.is_file() and any(p != state for p in root.iterdir())):
+        raise ValueError("Refusing to overwrite an existing output directory; choose an empty directory")
+    if any(p.is_symlink() for p in root.rglob("*")):
+        raise ValueError("Output directory must not contain symlinks")
+    state.mkdir(mode=0o700, exist_ok=True)
+    with locked(state / "run.lock"):
+        if not identity.is_file() and any(p.name != "run.lock" for p in state.iterdir()):
+            raise ValueError("Output state belongs to an unknown run")
+        if identity.exists() and _read(identity) != signature:
+            raise ValueError("Run inputs changed; use a new output directory")
+        write_json(identity, signature)
+        cache_file = state / "cache.json"
+        manifest = dict(status="running", input=signature, analysis=args.analysis, renderer=args.renderer,
+                        photo_for=sorted(set(args.photo_for)), rendered=[], qa_status="pending",
+                        visual_review_status="pending")
+        write_json(root / "manifest.json", manifest)
+        write_json(root / "qa.json", {"status": "pending", "passed": False, "issues": []})
+        visual_path = root / "visual-review.json"
+        try:
+            cache = _read(cache_file) if cache_file.is_file() else {}
+            write_bytes(root / "collector.json", input_bytes)
+            if evidence_bytes is not None:
+                write_bytes(root / "evidence.json", evidence_bytes)
+            product, plan = _prepare(args, root, raw, evidence, base, signature, cache, cache_file)
+            manifest.update(offer_id=product["offer_id"], source_url=product["source_url"], sku=product["sku"],
+                            selection_reason=product["selection_reason"])
+            original_plan = plan
+            plan, photo_for = _effective_plan(original_plan, product, args.photo_for)
+            write_json(root / "effective-plan.json", plan)
+            write_json(root / "copy.json", [{k: c[k] for k in ("kind", "title", "lines", "fact_ids")} for c in plan["cards"]])
+            manifest.update(original_plan="plan.json", effective_plan="effective-plan.json")
+            cards = plan["cards"]
+            kinds = [c["kind"] for c in cards]
+            if len(set(kinds)) != len(kinds) or any(kind not in CARD_RULES for kind in kinds):
+                raise ValueError("Plan contains a duplicate or unknown card kind")
+            assets = {a["id"]: a for a in product["assets"]}
+            (root / "originals").mkdir(exist_ok=True)
+            for index, card in enumerate(cards, start=1):
+                kind = card["kind"]
+                print(f"[{index}/{len(cards)}] {kind}", flush=True)
+                asset = assets.get(card["asset_id"])
+                if not asset or not legal_asset_roles(plan, asset).intersection(CARD_RULES[kind][2]):
+                    raise ValueError(f"Invalid selected reference for {kind}")
+                planned_asset = assets[original_plan["cards"][index - 1]["asset_id"]]
+                rendered = _render(args, root, product, card, asset, planned_asset, photo_for, cache, cache_file)
+                manifest["rendered"].append(rendered)
+                write_json(root / "manifest.json", manifest)
+            qa = check_set(product, plan, root, manifest["rendered"])
+            write_json(root / "qa.json", qa)
+            manifest["qa_status"] = "passed" if qa["passed"] else "failed"
+            if not qa["passed"]:
+                raise ValueError(f"Output failed QA: {qa['issues']}")
+            review_cache = state / "visual-reviews.json"
+            if args.visual_review or visual_path.exists() or review_cache.exists():
+                review = review_images(product, plan, root, manifest["rendered"], cache_path=review_cache,
+                                       request=args.visual_review)
+                write_json(visual_path, review)
+                manifest["visual_review_status"] = review["status"]
+                if "reason" in review:
+                    manifest["visual_review_reason"] = review["reason"]
+            detail = manifest.get("visual_review_reason", "")
+            print(f"Visual review: {manifest['visual_review_status']} {detail}".rstrip(), flush=True)
+            manifest["status"] = "complete"
+        except Exception as exc:
+            manifest.update(status="failed", error=type(exc).__name__)
+            raise
+        finally:
+            write_json(root / "manifest.json", manifest)
+        print(f"Saved {len(cards)} cards and QA to {root}", flush=True)
+        return manifest
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    if args.analysis == "model" or args.renderer == "nervgate" or args.visual_review:
+        from dotenv import load_dotenv
+        load_dotenv()
+    try:
+        execute(args)
+    except (ValueError, OSError, RuntimeError, KeyError) as exc:
+        print(f"Run failed: {exc}", file=sys.stderr)
+        return 1
+    return 0

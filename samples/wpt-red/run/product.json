@@ -1,0 +1,178 @@
+{
+  "offer_id": "739997259706",
+  "source_url": "https://detail.1688.com/offer/739997259706.html",
+  "title": "WPT德州扑克扑克牌比赛专用塑料宽牌大字防水防折耐磨磨砂PVC可定",
+  "sku": {
+    "id": "5101809700294",
+    "name": "WPT红色一副"
+  },
+  "selection_reason": "红色单副有独立 SKU 原图；页内参数图能核实牌身尺寸和牌数，适合把牌背图案、角标与握牌场景分别呈现。",
+  "assets": [
+    {
+      "id": "red-deck",
+      "role": "sku",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01E1DZqw28wgDYarOWb_!!2216584417997-0-cib.jpg",
+      "path": "materials/red-deck-fd04924ed9d7b244.jpg"
+    },
+    {
+      "id": "single-face",
+      "role": "product",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01E1DZqw28wgDYarOWb_!!2216584417997-0-cib.jpg",
+      "path": "materials/single-face-9cebf69fa92ff195.png"
+    },
+    {
+      "id": "red-pattern",
+      "role": "detail",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01E1DZqw28wgDYarOWb_!!2216584417997-0-cib.jpg",
+      "path": "materials/red-pattern-63da050b2621beb4.png"
+    },
+    {
+      "id": "hand-table",
+      "role": "scene",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN0143eR3g28wgDWo8cwh_!!2216584417997-0-cib.jpg",
+      "path": "materials/hand-table-9dc83d163d06d517.png"
+    },
+    {
+      "id": "supplier-table",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01NCvCVi28wgDWq33Z9_!!2216584417997-0-cib.jpg",
+      "path": "materials/supplier-table-9bcc40609fd93a3b.jpg"
+    }
+  ],
+  "sources": [
+    {
+      "id": "sku",
+      "kind": "text",
+      "text": "WPT红色一副 / 颜色：WPT红色一副"
+    },
+    {
+      "id": "title",
+      "kind": "text",
+      "text": "WPT德州扑克扑克牌比赛专用塑料宽牌大字防水防折耐磨磨砂PVC可定"
+    },
+    {
+      "id": "description",
+      "kind": "text",
+      "text": "产品类别：扑克\n品牌：君瑞扑克\n材质：塑料\n规格：其他\n货号：WPTgane\n产地：浙江"
+    },
+    {
+      "id": "sku-_dimensions",
+      "kind": "packaging",
+      "text": "_dimensions: {\"length_cm\": 9.0, \"width_cm\": 6.5, \"height_cm\": 2.0, \"unit\": \"cm\"}"
+    },
+    {
+      "id": "sku-_weight_g",
+      "kind": "packaging",
+      "text": "_weight_g: 150"
+    },
+    {
+      "id": "image-red-deck",
+      "kind": "image",
+      "asset_id": "red-deck",
+      "text": "所选红色一副的实拍，红色几何牌背和黑桃 A 牌面并排。"
+    },
+    {
+      "id": "image-single-face",
+      "kind": "image",
+      "asset_id": "single-face",
+      "text": "从红款 SKU 图裁出的单张黑桃 A 正面，完整可见。"
+    },
+    {
+      "id": "image-red-pattern",
+      "kind": "image",
+      "asset_id": "red-pattern",
+      "text": "所选红色牌背上的几何线条、正面 A 和黑桃角标的局部。"
+    },
+    {
+      "id": "image-hand-table",
+      "kind": "image",
+      "asset_id": "hand-table",
+      "text": "原商品详情中，手持两张略弯的 A 牌放在蓝色桌面前。后方筹码为道具。"
+    },
+    {
+      "id": "image-supplier-table",
+      "kind": "image",
+      "asset_id": "supplier-table",
+      "text": "商品参数图的表格列明牌的尺寸、材质、牌数，旁边示范红蓝两色。"
+    },
+    {
+      "id": "product-title",
+      "kind": "text",
+      "text": "WPT德州扑克扑克牌比赛专用塑料宽牌大字防水防折耐磨磨砂PVC可定",
+      "ru": "Игральные карты WPT",
+      "fact_kind": "identity",
+      "key": "product"
+    },
+    {
+      "id": "red-back",
+      "kind": "image",
+      "text": "WPT红色一副。选中 SKU 图上为红色几何纹样牌背。",
+      "asset_id": "red-deck",
+      "ru": "Красная рубашка",
+      "fact_kind": "appearance",
+      "key": "back-color"
+    },
+    {
+      "id": "deck-count",
+      "kind": "image",
+      "text": "牌数 55 张（含一张切牌卡）。",
+      "asset_id": "supplier-table",
+      "ru": "55 карт, включая карту для срезки",
+      "fact_kind": "quantity",
+      "key": "cards-per-deck"
+    },
+    {
+      "id": "back-pattern",
+      "kind": "image",
+      "text": "局部：红色几何线条构成重复图案。",
+      "asset_id": "red-pattern",
+      "ru": "Геометрический узор на рубашке",
+      "fact_kind": "detail",
+      "key": "printed-pattern"
+    },
+    {
+      "id": "pvc",
+      "kind": "image",
+      "text": "材质 粗砂 PVC。",
+      "asset_id": "supplier-table",
+      "ru": "ПВХ с фактурной поверхностью",
+      "fact_kind": "material",
+      "key": "card-material"
+    },
+    {
+      "id": "index",
+      "kind": "image",
+      "text": "标题写“大字”。单张牌面上的大号 A 和花色位于相对的两个角。",
+      "asset_id": "single-face",
+      "ru": "Крупные индексы в двух углах",
+      "fact_kind": "benefit",
+      "key": "indices"
+    },
+    {
+      "id": "game",
+      "kind": "text",
+      "text": "商品标题“WPT德州扑克扑克牌”，适合用于德州扑克。",
+      "ru": "Для техасского холдема",
+      "fact_kind": "function",
+      "key": "poker-use"
+    },
+    {
+      "id": "card-size",
+      "kind": "image",
+      "text": "尺寸 88×63mm。此行描述单张牌。",
+      "asset_id": "supplier-table",
+      "ru": "Размер карты — 88 × 63 мм",
+      "fact_kind": "dimensions",
+      "key": "card-length-width"
+    },
+    {
+      "id": "table",
+      "kind": "image",
+      "text": "手持两张扑克，黑桃 A 和红桃 A 的牌面可见，背景为蓝色桌面。",
+      "asset_id": "hand-table",
+      "ru": "Две карты в руке",
+      "fact_kind": "scene",
+      "key": "cards-in-hand"
+    }
+  ]
+}

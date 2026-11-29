@@ -1,0 +1,74 @@
+[
+  {
+    "id": "f1",
+    "kind": "identity",
+    "ru": "Игральные карты WPT",
+    "source_ids": [
+      "product-title"
+    ]
+  },
+  {
+    "id": "f2",
+    "kind": "appearance",
+    "ru": "Красная рубашка",
+    "source_ids": [
+      "red-back"
+    ]
+  },
+  {
+    "id": "f3",
+    "kind": "quantity",
+    "ru": "55 карт, включая карту для срезки",
+    "source_ids": [
+      "deck-count"
+    ]
+  },
+  {
+    "id": "f4",
+    "kind": "detail",
+    "ru": "Геометрический узор на рубашке",
+    "source_ids": [
+      "back-pattern"
+    ]
+  },
+  {
+    "id": "f5",
+    "kind": "material",
+    "ru": "ПВХ с фактурной поверхностью",
+    "source_ids": [
+      "pvc"
+    ]
+  },
+  {
+    "id": "f6",
+    "kind": "benefit",
+    "ru": "Крупные индексы в двух углах",
+    "source_ids": [
+      "index"
+    ]
+  },
+  {
+    "id": "f7",
+    "kind": "function",
+    "ru": "Для техасского холдема",
+    "source_ids": [
+      "game"
+    ]
+  },
+  {
+    "id": "f8",
+    "kind": "dimensions",
+    "ru": "Размер карты — 88 × 63 мм",
+    "source_ids": [
+      "card-size"
+    ]
+  },
+  {
+    "id": "f9",
+    "kind": "scene",
+    "ru": "Две карты в руке",
+    "source_ids": [
+      "table"
+    ]
+  }
+]

@@ -1,0 +1,148 @@
+{
+  "facts": [
+    {
+      "id": "f1",
+      "kind": "identity",
+      "ru": "Игральные карты WPT",
+      "source_ids": [
+        "product-title"
+      ]
+    },
+    {
+      "id": "f2",
+      "kind": "appearance",
+      "ru": "Красная рубашка",
+      "source_ids": [
+        "red-back"
+      ]
+    },
+    {
+      "id": "f3",
+      "kind": "quantity",
+      "ru": "55 карт, включая карту для срезки",
+      "source_ids": [
+        "deck-count"
+      ]
+    },
+    {
+      "id": "f4",
+      "kind": "detail",
+      "ru": "Геометрический узор на рубашке",
+      "source_ids": [
+        "back-pattern"
+      ]
+    },
+    {
+      "id": "f5",
+      "kind": "material",
+      "ru": "ПВХ с фактурной поверхностью",
+      "source_ids": [
+        "pvc"
+      ]
+    },
+    {
+      "id": "f6",
+      "kind": "benefit",
+      "ru": "Крупные индексы в двух углах",
+      "source_ids": [
+        "index"
+      ]
+    },
+    {
+      "id": "f7",
+      "kind": "function",
+      "ru": "Для техасского холдема",
+      "source_ids": [
+        "game"
+      ]
+    },
+    {
+      "id": "f8",
+      "kind": "dimensions",
+      "ru": "Размер карты — 88 × 63 мм",
+      "source_ids": [
+        "card-size"
+      ]
+    },
+    {
+      "id": "f9",
+      "kind": "scene",
+      "ru": "Две карты в руке",
+      "source_ids": [
+        "table"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "kind": "hero",
+      "title": "Игральные карты WPT",
+      "lines": [
+        "Красная рубашка",
+        "55 карт, включая карту для срезки"
+      ],
+      "fact_ids": [
+        "f1",
+        "f2",
+        "f3"
+      ],
+      "asset_id": "red-deck"
+    },
+    {
+      "kind": "detail",
+      "title": "Детали конструкции",
+      "lines": [
+        "Геометрический узор на рубашке"
+      ],
+      "fact_ids": [
+        "f4"
+      ],
+      "asset_id": "red-pattern"
+    },
+    {
+      "kind": "benefit",
+      "title": "Преимущества",
+      "lines": [
+        "Крупные индексы в двух углах"
+      ],
+      "fact_ids": [
+        "f6"
+      ],
+      "asset_id": "single-face"
+    },
+    {
+      "kind": "function",
+      "title": "Назначение",
+      "lines": [
+        "Для техасского холдема"
+      ],
+      "fact_ids": [
+        "f7"
+      ],
+      "asset_id": "red-deck"
+    },
+    {
+      "kind": "dimensions",
+      "title": "Размеры",
+      "lines": [
+        "Размер карты — 88 × 63 мм"
+      ],
+      "fact_ids": [
+        "f8"
+      ],
+      "asset_id": "single-face"
+    },
+    {
+      "kind": "scene",
+      "title": "В использовании",
+      "lines": [
+        "Две карты в руке"
+      ],
+      "fact_ids": [
+        "f9"
+      ],
+      "asset_id": "hand-table"
+    }
+  ],
+  "omissions": []
+}

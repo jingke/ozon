@@ -1,0 +1,422 @@
+{
+  "status": "complete",
+  "input": {
+    "collector_sha256": "ca44454d84ec25f1d8310afbaa91b97368e9fd12eb4d180485c8b97562d39e50",
+    "sku": "5101809700294",
+    "offer": "739997259706",
+    "analysis": "model",
+    "renderer": "nervgate",
+    "local_assets_sha256": {
+      "media/red-sku.jpg": "fd04924ed9d7b244278b269e38d9d86c08a818ad34d971f49da0faf9f14954f0",
+      "media/front-card.png": "9cebf69fa92ff19588d4fb12ea2240d13087189be3114c95c3d31f847460df9a",
+      "media/red-pattern.png": "63da050b2621beb47507cb45db22b832d6bb4b5f8d4a139e929b1763b35d498a",
+      "media/hand-at-table.png": "9dc83d163d06d5179977bb4787cd242f1b48586079fa45e6748974a5ceca6425",
+      "media/supplier-specs.jpg": "9bcc40609fd93a3bb731780e32edc67ab6c6814c1493bb03ea7b0337491c93ee"
+    },
+    "evidence_sha256": "3be654a1633771b74eb07bffab41080fa2229679cbc7bc2941b71e25ea62680e"
+  },
+  "analysis": "model",
+  "renderer": "nervgate",
+  "photo_for": [
+    "detail",
+    "dimensions",
+    "function=red-deck"
+  ],
+  "rendered": [
+    {
+      "kind": "hero",
+      "path": "images/hero.png",
+      "asset_id": "red-deck",
+      "method": "nervgate",
+      "reference": "materials/red-deck-fd04924ed9d7b244.jpg",
+      "original": "originals/hero.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          5,
+          900,
+          905
+        ],
+        "panel_box": [
+          0,
+          910,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "Игральные карты WPT",
+            "font_size": 62,
+            "box": [
+              58,
+              968,
+              835,
+              1024
+            ]
+          },
+          {
+            "text": "Красная рубашка",
+            "font_size": 37,
+            "box": [
+              58,
+              1056,
+              361,
+              1091
+            ]
+          },
+          {
+            "text": "55 карт, включая карту для срезки",
+            "font_size": 37,
+            "box": [
+              58,
+              1107,
+              654,
+              1141
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "e50c2a61fdd33248210e72b3156e41f31ac16dc953b1382c4d40aaaf81014c84",
+      "planned_asset_id": "red-deck",
+      "planned_reference": "materials/red-deck-fd04924ed9d7b244.jpg",
+      "cloud_original": {
+        "sha256": "d7754f3ac433e775a2f447c01dbfd98495d5c443b1415f9df39ac14b7abc2191",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Show the entire selected product, with a clear silhouette in a quiet studio. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"Игральные карты WPT\", \"facts\": [\"Красная рубашка\", \"55 карт, включая карту для срезки\"]}",
+        "path": "originals/hero.png",
+        "reference": "materials/red-deck-fd04924ed9d7b244.jpg"
+      }
+    },
+    {
+      "kind": "detail",
+      "path": "images/detail.png",
+      "asset_id": "red-pattern",
+      "method": "source_photo",
+      "reference": "materials/red-pattern-63da050b2621beb4.png",
+      "original": "originals/detail.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          62,
+          250,
+          837,
+          1200
+        ],
+        "panel_box": [
+          0,
+          0,
+          900,
+          250
+        ],
+        "text_runs": [
+          {
+            "text": "Детали конструкции",
+            "font_size": 60,
+            "box": [
+              57,
+              64,
+              664,
+              120
+            ]
+          },
+          {
+            "text": "Геометрический узор на рубашке",
+            "font_size": 37,
+            "box": [
+              58,
+              150,
+              640,
+              185
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "41376939cfcff9b4ff31eb1360040c7d912ae86a74b9d321e395e875888ba1a6",
+      "planned_asset_id": "red-pattern",
+      "planned_reference": "materials/red-pattern-63da050b2621beb4.png",
+      "cloud_original": {
+        "sha256": "dfea007a47e2594cc898b829bc681f49e3ee0bff3ef4839579b82298e5daef99",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Use the close-up and crop shown in the reference; reveal that exact visible surface or detail. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"Детали конструкции\", \"facts\": [\"Геометрический узор на рубашке\"]}",
+        "path": "originals/detail.png",
+        "reference": "materials/red-pattern-63da050b2621beb4.png"
+      }
+    },
+    {
+      "kind": "benefit",
+      "path": "images/benefit.png",
+      "asset_id": "single-face",
+      "method": "nervgate",
+      "reference": "materials/single-face-9cebf69fa92ff195.png",
+      "original": "originals/benefit.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          25,
+          900,
+          925
+        ],
+        "panel_box": [
+          0,
+          950,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "Преимущества",
+            "font_size": 60,
+            "box": [
+              58,
+              1014,
+              501,
+              1070
+            ]
+          },
+          {
+            "text": "Крупные индексы в двух углах",
+            "font_size": 37,
+            "box": [
+              58,
+              1100,
+              589,
+              1134
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "1d745b79c8e27392bff141cea51d0f059a8a69de7082c313bf0c8947224338e4",
+      "planned_asset_id": "single-face",
+      "planned_reference": "materials/single-face-9cebf69fa92ff195.png",
+      "cloud_original": {
+        "sha256": "86458a1810ae45a9cdf49dedd693fdc7b974943331ba106961fdd6f36cdb7dc6",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Show the visually supported feature clearly using the supplied product and the same physical configuration. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"Преимущества\", \"facts\": [\"Крупные индексы в двух углах\"]}",
+        "path": "originals/benefit.png",
+        "reference": "materials/single-face-9cebf69fa92ff195.png"
+      }
+    },
+    {
+      "kind": "function",
+      "path": "images/function.png",
+      "asset_id": "red-deck",
+      "method": "source_photo",
+      "reference": "materials/red-deck-fd04924ed9d7b244.jpg",
+      "original": "originals/function.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          275,
+          900,
+          1175
+        ],
+        "panel_box": [
+          0,
+          0,
+          900,
+          250
+        ],
+        "text_runs": [
+          {
+            "text": "Назначение",
+            "font_size": 60,
+            "box": [
+              58,
+              64,
+              407,
+              108
+            ]
+          },
+          {
+            "text": "Для техасского холдема",
+            "font_size": 37,
+            "box": [
+              58,
+              150,
+              484,
+              183
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "5fc9bcbacecc5a6644bade5002f869c42a8da849ef4d8d4bec10d919f9253a71",
+      "planned_asset_id": "hand-table",
+      "planned_reference": "materials/hand-table-9dc83d163d06d517.png",
+      "cloud_original": {
+        "sha256": "b04fc435f7fb7015cd74469314b868327df62940caf295ca37caa14a45e32049",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Present the supported use exactly as pictured; do not invent a mechanism, performance effect or extra hands. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"Как это работает\", \"facts\": [\"Для техасского холдема\"]}",
+        "path": "originals/function.png",
+        "reference": "materials/hand-table-9dc83d163d06d517.png"
+      }
+    },
+    {
+      "kind": "dimensions",
+      "path": "images/dimensions.png",
+      "asset_id": "single-face",
+      "method": "source_photo",
+      "reference": "materials/single-face-9cebf69fa92ff195.png",
+      "original": "originals/dimensions.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          135,
+          0,
+          765,
+          875
+        ],
+        "panel_box": [
+          0,
+          875,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "Размеры",
+            "font_size": 60,
+            "box": [
+              58,
+              947,
+              326,
+              1002
+            ]
+          },
+          {
+            "text": "Размер карты —",
+            "font_size": 43,
+            "box": [
+              58,
+              1033,
+              411,
+              1073
+            ]
+          },
+          {
+            "text": "88 × 63 мм",
+            "font_size": 43,
+            "box": [
+              58,
+              1086,
+              279,
+              1117
+            ]
+          }
+        ],
+        "schematic": {
+          "outline_box": [
+            615,
+            931,
+            728,
+            1089
+          ],
+          "width_label": "63 мм",
+          "height_label": "88 мм"
+        }
+      },
+      "sha256": "718416397200274793d4deb9be01298021404c6147456851effca1f728e22a6d",
+      "planned_asset_id": "single-face",
+      "planned_reference": "materials/single-face-9cebf69fa92ff195.png",
+      "cloud_original": {
+        "sha256": "118144012b4130bf5ae10917de0b8c5a13dfccabd6dd85ebfbbcb49600303598",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Show the measured object straight on, without perspective exaggeration, arrows or scales. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"Размеры\", \"facts\": [\"Размер карты — 88 × 63 мм\"]}",
+        "path": "originals/dimensions.png",
+        "reference": "materials/single-face-9cebf69fa92ff195.png"
+      }
+    },
+    {
+      "kind": "scene",
+      "path": "images/scene.png",
+      "asset_id": "hand-table",
+      "method": "nervgate",
+      "reference": "materials/hand-table-9dc83d163d06d517.png",
+      "original": "originals/scene.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          25,
+          900,
+          925
+        ],
+        "panel_box": [
+          0,
+          950,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "В использовании",
+            "font_size": 60,
+            "box": [
+              58,
+              1014,
+              583,
+              1058
+            ]
+          },
+          {
+            "text": "Две карты в руке",
+            "font_size": 37,
+            "box": [
+              58,
+              1100,
+              353,
+              1134
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "9c596145793d07d25d3de93b9b531bfbdb94860cfcb9466d16cf459df2be3df9",
+      "planned_asset_id": "hand-table",
+      "planned_reference": "materials/hand-table-9dc83d163d06d517.png",
+      "cloud_original": {
+        "sha256": "f322a4095dec664c123086c9814d73265b767da223dc78d61789a691bc3916a8",
+        "model": "GPT-Image-2.5-Flare",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Retain the authentic use environment, scale, objects and action visible in the source photo. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers. If the product has a WPT design, keep the original WPT markings, card faces, suits and backs as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified copy describe the subject; do not draw this copy: {\"sku\": {\"id\": \"5101809700294\", \"name\": \"WPT红色一副\"}, \"title\": \"В использовании\", \"facts\": [\"Две карты в руке\"]}",
+        "path": "originals/scene.png",
+        "reference": "materials/hand-table-9dc83d163d06d517.png"
+      }
+    }
+  ],
+  "qa_status": "passed",
+  "visual_review_status": "unavailable",
+  "offer_id": "739997259706",
+  "source_url": "https://detail.1688.com/offer/739997259706.html",
+  "sku": {
+    "id": "5101809700294",
+    "name": "WPT红色一副"
+  },
+  "selection_reason": "红色单副有独立 SKU 原图；页内参数图能核实牌身尺寸和牌数，适合把牌背图案、角标与握牌场景分别呈现。",
+  "original_plan": "plan.json",
+  "effective_plan": "effective-plan.json",
+  "visual_review_reason": "provider HTTP 429"
+}
