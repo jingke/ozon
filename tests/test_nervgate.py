@@ -101,6 +101,18 @@ class NervGateTest(unittest.TestCase):
                 self.invoke(lambda r: httpx.Response(200, json={"status": status, "data":[{"b64_json": base64.b64encode(self.jpeg).decode()}]}))
             self.assertFalse((self.root / "output.png").exists())
 
+    def test_visual_inspector_can_pin_its_model_and_send_two_independent_reference_images(self):
+        image_two = self.root / "second.png"
+        Image.new("RGB", (45, 65), "yellow").save(image_two)
+        with patch.dict(os.environ, {"IMAGE_MODEL": "unrelated-render-model"}):
+            with httpx.Client(transport=httpx.MockTransport(lambda r: self.calls.append(r) or self.success(r))) as client:
+                self.generate("compare", self.ref, self.root/"raw.png", self.root/"private", client=client,
+                              model="GPT-Image-2.5-Flare", additional_references=(image_two,))
+        data=json.loads(self.calls[0].content)
+        self.assertEqual(data["model"],"GPT-Image-2.5-Flare")
+        self.assertEqual([Image.open(io.BytesIO(base64.b64decode(s.split(",")[1]))).size for s in data["image"]],
+                         [(20,30),(45,65)])
+
     def test_unknown_state_is_held_with_support_reference_even_if_pixels_arrive(self):
         def cancelled(request):
             return httpx.Response(200, headers={"X-Request-Id":"support-123"},

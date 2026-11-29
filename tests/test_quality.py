@@ -1,6 +1,4 @@
-import json
 import hashlib
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -113,22 +111,52 @@ class QualityTests(unittest.TestCase):
         self.rendered[0]["path"] = str(Path(__file__).resolve())
         self.assertGreaterEqual(self.codes(), {"source_reference", "output_path"})
 
-    def test_multimodal_review_compares_each_real_reference_and_output_pair(self):
-        seen = []
-        def fake_chat(prompt, *, images, **kwargs):
-            self.assertIn("Складной стол" if not seen else "Длина 45 см", prompt)
-            for file in images:
-                with Image.open(file) as photo:
-                    photo.verify()
-            seen.append([f.name for f in images])
-            return json.dumps({"decision": "review", "reasons": ["Нужна проверка контура"]})
-        with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}), patch("pipeline.llm.chat", fake_chat):
-            result = review_images(self.product, self.plan, self.root, self.rendered)
-        self.assertEqual(seen, [["original.png", "hero.png"], ["original.png", "dims.png"]])
-        self.assertEqual(result["method"], "multimodal")
-        self.assertEqual([(r["kind"], r["decision"]) for r in result["cards"]], [("hero", "review"), ("dimensions", "review")])
+    def test_raw_image_caption_cannot_claim_reviewed_text_provenance(self):
+        size = self.product["sources"][1]
+        size.pop("ru")
+        size.pop("fact_kind")
+        size.update(kind="image", asset_id="base")
+        self.plan["facts"][1]["evidence"] = [
+            {"source_id":"size", "mode":"text", "quote":size["text"], "clause":size["text"]}]
+        self.assertIn("source_reference", self.codes())
 
-    def test_invalid_review_response_never_passes(self):
-        with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}), patch("pipeline.llm.chat", return_value='{"decision":"pass"}'):
+    def test_legacy_gallery_role_needs_a_bound_source_report(self):
+        self.product["assets"][0]["role"] = "gallery"
+        self.plan["asset_roles"] = {
+            "base": {"role":"product", "verified":True, "basis":"Matching silhouette", "sku_label":"1"}}
+        self.assertIn("source_reference", self.codes())
+
+    def test_missing_fact_source_list_remains_a_qa_issue(self):
+        self.plan["facts"][1].pop("source_ids")
+        self.assertIn("source_reference", self.codes())
+
+    def test_final_review_sends_both_verified_images_and_copy_to_image25(self):
+        seen = []
+        def compare(kind, payload, reference, final, *, root, fingerprint):
+            self.assertEqual(payload["card"], self.plan["cards"][len(seen)])
+            for path in (reference, final):
+                with Image.open(path) as image:
+                    image.verify()
+            seen.append((reference.name, final.name))
+            report = root / "visual-evidence" / f"{kind}-{fingerprint}.png"
+            report.parent.mkdir(exist_ok=True)
+            report.write_bytes(final.read_bytes())
+            return dict(kind=kind, decision="review", reasons=["主体需核对"], model="GPT-Image-2.5-Flare",
+                        checks={"product": "flag", "copy": "pass", "layout": "pass"},
+                        report_file=report.relative_to(root).as_posix(),
+                        report_sha256=hashlib.sha256(report.read_bytes()).hexdigest(),
+                        readable=True, reader="tesseract")
+
+        with patch("pipeline.quality.review_card", compare), \
+                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called Kimi")):
+            result = review_images(self.product, self.plan, self.root, self.rendered)
+        self.assertEqual(seen, [("original.png", "hero.png"), ("original.png", "dims.png")])
+        self.assertEqual((result["method"], result["model"], result["protocol"], result["status"]),
+                         ("image_report", "GPT-Image-2.5-Flare", "image25-report-v1", "review"))
+        self.assertEqual([r["kind"] for r in result["cards"]], ["hero", "dimensions"])
+
+    def test_verdict_without_image_evidence_never_passes(self):
+        with patch("pipeline.quality.review_card", return_value={"decision": "pass"}), \
+                patch("pipeline.llm.chat", side_effect=AssertionError("Final QA called Kimi")):
             with self.assertRaisesRegex(ValueError, "hero"):
                 review_images(self.product, self.plan, self.root, self.rendered)

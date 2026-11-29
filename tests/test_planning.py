@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -43,10 +44,16 @@ class PlanningTests(unittest.TestCase):
         return make_plan(self.product, self.root, mode="evidence")
 
     def model_plan(self, *responses):
+        first = True
         def fake_chat(prompt, *, images, **kwargs):
             self.assertIn("黑色桌", prompt)
             self.assertIn("finish", prompt)
-            self.assertEqual([p.name for p in images], ["sku.png", "detail.png", "scene.png", "gallery.png"])
+            nonlocal first
+            if first:
+                self.assertEqual([p.name for p in images], [a["path"] for a in self.product["assets"]])
+                first = False
+            else:
+                self.assertEqual(images, [], "Kimi received images for candidate verification")
             for path in images:
                 with Image.open(path) as im:
                     im.verify()
@@ -54,6 +61,28 @@ class PlanningTests(unittest.TestCase):
         outputs = iter(responses)
         with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}), patch("pipeline.llm.chat", fake_chat):
             return make_plan(self.product, self.root)
+
+    def source_result(self, anchor, source, *, root, sku, anchor_id, asset_id, purpose, statement,
+                      region="", transcription="", sku_label=None):
+        self.assertEqual(source.resolve(), (root / next(a["path"] for a in self.product["assets"] if a["id"] == asset_id)).resolve())
+        self.assertEqual(anchor.resolve(), (root / next(a["path"] for a in self.product["assets"] if a["id"] == (anchor_id or asset_id))).resolve())
+        with Image.open(source) as photo:
+            photo.verify()
+        from pipeline.image_review import review_endpoint
+        from pipeline.source_review import PROTOCOL
+        def sha(path):
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+        binding = dict(endpoint=review_endpoint(), model="GPT-Image-2.5-Flare", protocol=PROTOCOL, sku=sku,
+                       anchor_id=anchor_id, asset_id=asset_id, purpose=purpose, statement=statement,
+                       region=region, transcription=transcription, sku_label=sku_label, anchor=sha(anchor), source=sha(source))
+        key = hashlib.sha256(json.dumps(binding, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        path = root / "source-visual-evidence" / (key + ".png")
+        path.parent.mkdir(exist_ok=True)
+        Image.new("RGB", (100,150), "white").save(path)
+        return dict(matched=True, product=True, supported=True, basis="Verified matching table surface",
+                    transcription=transcription, sku_label=None if anchor_id else sku_label,
+                    model="GPT-Image-2.5-Flare", protocol=PROTOCOL, reader="tesseract", readable=True,
+                    binding=binding, report_file=path.relative_to(root).as_posix(), report_sha256=sha(path))
 
     def test_all_card_copy_traces_to_exact_evidence_and_matching_photo(self):
         plan = self.plan()
@@ -194,24 +223,22 @@ class PlanningTests(unittest.TestCase):
             {"source_id":"finish","kind":"dimensions","ru":"Ширина 45 см","mode":"ocr","quote":"Table width 45 cm","region":"top label"},
             {"source_id":"finish","kind":"detail","ru":"Скруглённые углы","mode":"visual","quote":"Rounded corners","region":"front edge"},
             {"source_id":"lawn","kind":"scene","ru":"Для пикника","mode":"visual","quote":"Picnic on lawn","region":"whole setting"}]}
-        checks = [{"id":"f"+str(i+2),"selected_sku":True,"object":"product","asset_id":a,"transcription":q}
-                  for i,(a,q) in enumerate([("detail","Table width 45 cm"),("detail",""),("scene","")])]
-        audit = {"approved":["f2","f3","f4"], "visual_checks":checks,
-                 "confirmed_roles":[dict(r,selected_sku=True) for r in roles]}
-        plan = self.model_plan(out, audit)
+        with patch("pipeline.planning.verify_source", side_effect=self.source_result) as image25:
+            plan = self.model_plan(out, {"approved": ["f2"]})
+            self.assertCountEqual([call.kwargs["purpose"] for call in image25.call_args_list],
+                                  ["role:detail", "role:scene", "ocr", "visual", "visual"])
         self.assertEqual({c["kind"] for c in plan["cards"]}, {"hero","detail","scene","dimensions"})
         self.assertEqual(plan["asset_roles"]["scene"]["anchor_id"], "sku")
+        self.assertEqual(plan["asset_roles"]["scene"]["model"], "GPT-Image-2.5-Flare")
         dim = next(f for f in plan["facts"] if f["kind"] == "dimensions")
+        self.assertEqual(dim["evidence"][0]["verification"]["model"], "GPT-Image-2.5-Flare")
         self.assertEqual(dim["evidence"][0]["quote"], "Table width 45 cm")
-        self.assertEqual(dim["evidence"][0]["mode"], "ocr")
-        checks[0]["transcription"] = "Table width 54 cm"
-        mismatch = self.model_plan(out, audit)
-        self.assertNotIn("dimensions", [c["kind"] for c in mismatch["cards"]])
-        for check in checks:
-            check["object"] = "packaging"
-        audit["confirmed_roles"] = []
-        rejected = self.model_plan(out, audit)
-        self.assertEqual([c["kind"] for c in rejected["cards"]], ["hero"])
+        def mismatch(*args, **kwargs):
+            return dict(self.source_result(*args, **kwargs), transcription="Table width 54 cm")
+        with patch("pipeline.planning.verify_source", side_effect=mismatch):
+            self.assertNotIn("dimensions", [c["kind"] for c in self.model_plan(out)["cards"]])
+        with patch("pipeline.planning.verify_source", return_value={"matched":True, "product":False}):
+            self.assertEqual([c["kind"] for c in self.model_plan(out)["cards"]], ["hero"])
 
     def test_raw_cannot_override_reviewed_measurement_with_a_synonymous_key(self):
         self.product["sources"] = [self.product["sources"][0], self.product["sources"][4],
@@ -232,26 +259,107 @@ class PlanningTests(unittest.TestCase):
                        "mode":"ocr","quote":quote,"region":"body dimensions row",
                        "sku_label":"34","anchor_id":"sku"}
         extract = {"facts":[observation],"asset_roles":[],"cards":[]}
-        check = {"id":"f2","asset_id":"detail","selected_sku":True,"object":"product",
-                 "transcription":quote, "basis":"The red label is marked SKU 34"}
-        for link in ({"anchor_id":"sku"}, {"sku_label":"34"}):
-            with self.subTest(link=link):
-                audit = {"approved":["f2"],"visual_checks":[dict(check,**link)]}
-                plan = self.model_plan(extract, audit)
-                self.assertEqual([(c["kind"],c["asset_id"]) for c in plan["cards"]], [("hero","sku"),("dimensions","sku")])
-                self.assertNotIn("detail", plan["asset_roles"])
-                rendered = []
-                for card in plan["cards"]:
-                    path = card["kind"] + "-final.png"
-                    metrics = render_card(card, self.root/"sku.png", self.root/path)
-                    rendered.append(dict(path=path, metrics=metrics, kind=card["kind"], asset_id="sku"))
-                self.assertTrue(check_set(self.product,plan,self.root,rendered)["passed"])
-                verification = plan["facts"][1]["evidence"][0]["verification"]
-                verification.update(anchor_id="unknown",sku_label="other variant")
-                self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
-        for change in ({}, {"anchor_id":"gallery"}, {"sku_label":"99"}, {"sku_label":"34","object":"packaging"}):
-            rejected = self.model_plan(extract, {"approved":["f2"],"visual_checks":[dict(check,**change)]})
-            self.assertEqual([c["kind"] for c in rejected["cards"]], ["hero"])
+        with patch("pipeline.planning.verify_source", side_effect=self.source_result):
+            plan = self.model_plan(extract, {"approved": ["f2"]})
+        self.assertEqual([(c["kind"],c["asset_id"]) for c in plan["cards"]], [("hero","sku"),("dimensions","sku")])
+        self.assertNotIn("detail", plan["asset_roles"])
+        rendered = []
+        for card in plan["cards"]:
+            path = card["kind"] + "-final.png"
+            metrics = render_card(card, self.root/"sku.png", self.root/path)
+            rendered.append(dict(path=path, metrics=metrics, kind=card["kind"], asset_id="sku"))
+        self.assertTrue(check_set(self.product,plan,self.root,rendered)["passed"])
+        verification = plan["facts"][1]["evidence"][0]["verification"]
+        self.assertIsNone(verification["sku_label"], "An anchored report did not independently read a variant label")
+        report = self.root / verification["report_file"]
+        saved = report.read_bytes()
+        report.write_bytes(b"changed proof")
+        self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
+        report.write_bytes(saved)
+        source = self.root / "detail.png"
+        saved = source.read_bytes()
+        Image.new("RGB",(12,15),"red").save(source)
+        self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
+        source.write_bytes(saved)
+        verification["model"] = "kimi"
+        self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
+        verification["model"] = "GPT-Image-2.5-Flare"
+        verification.update(anchor_id="unknown",sku_label="other variant")
+        self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
+        for change in ({"matched":False}, {"product":False}, {"supported":False}, {"basis":""}, {"model":"k3"}):
+            with self.subTest(change=change), patch("pipeline.planning.verify_source",
+                    side_effect=lambda *a, **k: dict(self.source_result(*a, **k), **change)):
+                self.assertEqual([c["kind"] for c in self.model_plan(extract)["cards"]], ["hero"])
+
+    def test_literal_ocr_comparison_normalizes_only_whitespace_around_han(self):
+        from pipeline.quality import check_set
+        from pipeline.render import render_card
+        self.product["sources"] = [self.product["sources"][0],
+            {"id":"finish", "kind":"image", "text":"supplier photo", "asset_id":"detail"}]
+        extract = {"cards":[], "facts":[{"source_id":"finish", "kind":"dimensions",
+                   "mode":"ocr", "region":"label", "quote":"尺寸 45 厘米", "ru":"Размер 45 см"}]}
+        def verify(*args, **kwargs):
+            return dict(self.source_result(*args, **kwargs), transcription="尺寸45厘米")
+        with patch("pipeline.planning.verify_source", side_effect=verify):
+            plan = self.model_plan(extract, {"approved":["f2"]})
+        self.assertIn("dimensions", [c["kind"] for c in plan["cards"]])
+        rendered = []
+        for card in plan["cards"]:
+            target = card["kind"] + "-final.png"
+            metrics = render_card(card, self.root/"sku.png", self.root/target)
+            rendered.append(dict(path=target, metrics=metrics, kind=card["kind"], asset_id=card["asset_id"]))
+        self.assertTrue(check_set(self.product, plan, self.root, rendered)["passed"])
+
+    def test_undelivered_source_report_propagates_to_the_caller_for_resume(self):
+        from pipeline.image_review import ReviewUnavailable
+        self.product["sources"] = [self.product["sources"][0],
+            {"id":"finish", "kind":"image", "text":"supplier photo", "asset_id":"detail"}]
+        out = {"facts":[], "cards":[], "asset_roles":[{"asset_id":"gallery","role":"detail","basis":"Corner"}]}
+        with patch("pipeline.planning.verify_source", side_effect=ReviewUnavailable("retry current operation")):
+            with self.assertRaises(ReviewUnavailable):
+                self.model_plan(out)
+
+    def test_correct_ocr_omitted_if_text_only_audit_rejects_russian_translation(self):
+        self.product["sources"] = [self.product["sources"][0],
+            {"id":"finish", "kind":"image", "text":"supplier photo", "asset_id":"detail"}]
+        extracted = {"cards":[], "facts":[{"source_id":"finish", "kind":"dimensions",
+                     "mode":"ocr", "region":"caption", "quote":"Depth 45 cm", "ru":"Ширина 45 см"}]}
+        with patch("pipeline.planning.verify_source", side_effect=self.source_result):
+            plan = self.model_plan(extracted, {"approved":[]})
+        self.assertEqual([c["kind"] for c in plan["cards"]], ["hero"])
+
+    def test_unanchored_gallery_uses_an_exact_label_and_reuses_identical_role_check(self):
+        self.product["assets"] = [self.product["assets"][-1]]
+        self.product["sources"] = [self.product["sources"][0],
+            {"id":"finish", "kind":"image", "text":"supplier photo", "asset_id":"gallery"}]
+        role = {"asset_id":"gallery", "role":"product", "basis":"Entire table", "sku_label":"34"}
+        extract = {"cards":[], "facts":[], "asset_roles":[role, role]}
+        with patch("pipeline.planning.verify_source", side_effect=self.source_result) as service:
+            plan = self.model_plan(extract)
+            service.assert_called_once()
+            self.assertIsNone(service.call_args.kwargs["anchor_id"])
+            self.assertEqual(service.call_args.kwargs["sku_label"], "34")
+        self.assertEqual(plan["asset_roles"]["gallery"]["sku_label"], "34")
+        role["sku_label"] = "another variant"
+        with patch("pipeline.planning.verify_source", side_effect=AssertionError("out-of-scope photo")):
+            with self.assertRaisesRegex(ValueError, "Hero requires"):
+                self.model_plan(extract)
+
+    def test_supplier_verification_uses_full_original_while_extraction_uses_thumbnail(self):
+        original = self.root / "gallery.png"
+        Image.new("RGB", (2400, 80), "white").save(original)
+        extract = {"facts":[], "cards":[], "asset_roles":[
+            {"asset_id":"gallery", "role":"detail", "basis":"Table corner"}]}
+        def extract_json(instruction, context, images):
+            self.assertNotEqual(images[-1], original)
+            with Image.open(images[-1]) as im:
+                self.assertEqual(im.width, 1920)
+            return extract
+        with patch("pipeline.planning._model_json", side_effect=extract_json) as extractor, \
+                patch("pipeline.planning.verify_source", side_effect=self.source_result) as service:
+            make_plan(self.product, self.root)
+            extractor.assert_called_once()
+            self.assertEqual(service.call_args.args[1].resolve(), original.resolve())
 
     def test_many_raw_assets_are_batched_with_anchor_and_oversized_image_is_downsampled(self):
         self.product["assets"] = self.product["assets"][:1]

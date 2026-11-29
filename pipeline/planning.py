@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageOps
 
+from .source_review import valid_source_receipt, verify_source
+
 
 # The order also determines the presentation order in the exported set.
 CARD_RULES = {
@@ -161,18 +163,9 @@ requires an actual use environment; detail requires a clear visible detail. Do n
 sheet as the full product. A sheet can support an OCR fact without any display role. Associate its row
 with the selected reference by concrete visible features or an exact printed SKU label. Never include package measurements, unseen or other variants. Ignore images
 outside this batch. Plan hero, detail, benefit, function, dimensions, scene where supported."""
-AUDIT = """Check each candidate independently against the attached originals and selected SKU, including
-other contradictory evidence. Reject uncertain or contradictory translations, features, materials and figures.
-For image claims confirm the referenced image independently: read all printed labels/numbers/units yourself
-and determine the measured object (product or packaging). A visual non-OCR observation must also be checked.
-Only approve proposed new asset roles when the depicted product matches the selected anchor by visible
-details, or (without an anchor) when an independently read variant label matches the exact SKU.
-Return {"approved":["f1",...],"visual_checks":[{"id":"f1","asset_id":"...","selected_sku":true,
-"object":"product|packaging|unknown","transcription":"exact complete clause for OCR, empty for visual",
-"anchor_id":"selected reference independently matched","sku_label":"independently read variant label",
-"basis":"visible evidence linking this specific row to the selected SKU"}],
-"confirmed_roles":[{"asset_id":"...","role":"product|detail|scene","selected_sku":true,
-"basis":"what confirms identity and suitability for this role","sku_label":"exact label if no anchor"}]}."""
+TEXT_AUDIT = """Review the proposed Russian translations against the original supplier text and selected SKU.
+Approve only faithful translations of the specific cited clauses, including numbers, units and measured objects.
+Reject contradictions, mistranslations and unsupported claims. Return {"approved":["f1", ...]}."""
 
 
 def source_clause(text, quote):
@@ -256,8 +249,7 @@ def _fact(row, source, assets, product, idx, omissions, *, curated=False):
         else:
             clause = quote
             evidence.update(asset_id=source["asset_id"], region=row["region"])
-            if mode == "ocr":
-                evidence.update(anchor_id=row.get("anchor_id"), sku_label=row.get("sku_label"))
+            evidence.update(anchor_id=row.get("anchor_id"), sku_label=row.get("sku_label"))
         if mode == "visual" and kind not in {"appearance", "detail", "scene"}:
             clause = None
     elif mode != "text" or (not curated and source["kind"] == "image"):
@@ -272,23 +264,6 @@ def _fact(row, source, assets, product, idx, omissions, *, curated=False):
     return fact, source.get("key") or row.get("key")
 
 
-def _confirmed_roles(proposals, checked, assets, anchor, sku):
-    accepted = {}
-    for check in checked:
-        if not isinstance(check, dict):
-            raise ValueError("Invalid role confirmation")
-        aid, role = check.get("asset_id"), check.get("role")
-        match = next((r for r in proposals if r["asset_id"] == aid and r["role"] == role), None)
-        if not match or check.get("selected_sku") is not True or not check.get("basis"):
-            continue
-        label = check.get("sku_label")
-        if not anchor and (label not in (sku["id"], sku["name"]) or match.get("sku_label") != label):
-            continue
-        if assets[aid]["role"] in {"gallery", "evidence"}:
-            accepted[aid] = dict(role=role, verified=True, basis=check["basis"], anchor_id=anchor, sku_label=label)
-    return accepted
-
-
 def ocr_sku_match(evidence, verification, assets, sku):
     """Allow OCR evidence without making a supplier specification sheet a display asset."""
     if evidence.get("mode") != "ocr" or not verification.get("basis"):
@@ -301,37 +276,112 @@ def ocr_sku_match(evidence, verification, assets, sku):
     return bool(matches_anchor or matches_label)
 
 
-def _audit_batch(batch, roles, context, images, in_batch, anchor, assets, assignments, omissions):
-    if not batch and not roles:
-        return []
-    query = dict(context, candidates=[f for f, _ in batch], proposed_roles=roles)
-    checked = _model_json(AUDIT, json.dumps(query, ensure_ascii=False), images)
-    approved = checked.get("approved")
-    if not isinstance(approved, list) or any(i not in {f["id"] for f, _ in batch} for i in approved):
-        raise ValueError("Invalid verification response")
-    confirmed = _confirmed_roles(roles, checked.get("confirmed_roles", []), assets, anchor, context["sku"])
-    assignments.update(confirmed)
-    visual = {r["id"]: r for r in checked.get("visual_checks", [])}
+def _audit_text(batch, context):
+    candidates = [{"id": f["id"], "source_ids": f["source_ids"], "kind": f["kind"], "ru": f["ru"],
+                   "clause": f["evidence"][0]["clause"], "quote": f["evidence"][0]["quote"]}
+                  for f, _ in batch if f["evidence"][0]["mode"] in {"text", "ocr"}]
+    if not candidates:
+        return set()
+    query = {"sku": context["sku"], "sources": [s for s in context["sources"] if s["kind"] != "image"],
+             "candidates": candidates}
+    approved = _model_json(TEXT_AUDIT, json.dumps(query, ensure_ascii=False), []).get("approved")
+    ids = {f["id"] for f in candidates}
+    if not isinstance(approved, list) or any(not isinstance(i, str) or i not in ids for i in approved):
+        raise ValueError("Invalid text verification response")
+    return set(approved)
+
+
+def _audit_source(root, assets, sku, anchor, aid, label, purpose, statement, *, region="", transcription=""):
+    label = label if label in (sku["id"], sku["name"]) else None
+    if not anchor and not label:
+        return None
+    reference = root / assets[anchor or aid]["path"]
+    source = root / assets[aid]["path"]
+    check = verify_source(reference, source, root=root, sku=sku, anchor_id=anchor, asset_id=aid,
+                          purpose=purpose, statement=statement, region=region,
+                          transcription=transcription, sku_label=label)
+    if not isinstance(check, dict):
+        return None
+    check = dict(check, asset_id=aid, anchor_id=anchor, selected_sku=True, object="product")
+    if not valid_source_receipt(check, root, assets, sku, aid, purpose, statement,
+                                region=region, transcription=transcription):
+        return None
+    return check
+
+
+def source_evidence_issues(product, plan, root):
+    """Find inferred photo facts and roles that lack their bound Image 2.5 evidence."""
+    assets = {a["id"]: a for a in product["assets"]}
+    sources = {s["id"]: s for s in product["sources"]}
+    issues = []
+    for aid, role in plan.get("asset_roles", {}).items():
+        if (not isinstance(role, dict) or role.get("role") not in ("product", "detail", "scene")
+                or not isinstance(role.get("proposed_basis"), str)
+                or not valid_source_receipt(role, root, assets, product["sku"], aid,
+                                            "role:" + role["role"], role["proposed_basis"])):
+            issues.append((aid, "Image 2.5 source report missing or mismatched for this photo role"))
+    for fact in plan["facts"]:
+        rows = fact.get("evidence", [])
+        for sid in fact.get("source_ids") or []:
+            source = sources.get(sid, {})
+            if source.get("kind") != "image" or (source.get("ru") and source.get("fact_kind")):
+                continue
+            matches = [r for r in rows if r.get("source_id") == sid]
+            if not matches or any(r.get("mode") not in ("visual", "ocr") for r in matches):
+                issues.append((fact["id"], f"{sid}: missing independently reviewed photographic observation"))
+        for ev in rows:
+            mode = ev.get("mode")
+            if mode not in ("visual", "ocr"):
+                continue
+            sid, aid = ev["source_id"], ev.get("asset_id")
+            claim = f'{ev.get("quote")} / {fact["ru"]}'
+            if (sources.get(sid, {}).get("asset_id") != aid or not valid_source_receipt(
+                    ev.get("verification"), root, assets, product["sku"], aid, mode, claim,
+                    region=ev.get("region"), transcription=ev.get("quote") if mode == "ocr" else "")):
+                issues.append((fact["id"], f"{sid}: Image 2.5 source report missing or mismatched for this fact"))
+    return issues
+
+
+def _audit_batch(batch, roles, context, root, anchor, assets, assignments, omissions):
+    sku = context["sku"]
+    seen_roles = set()
+    for row in roles:
+        aid, role = row["asset_id"], row["role"]
+        signature = (aid, role, row["basis"], row.get("sku_label"))
+        if assets[aid]["role"] not in {"gallery", "evidence"} or signature in seen_roles:
+            continue
+        seen_roles.add(signature)
+        check = _audit_source(root, assets, sku, anchor, aid, row.get("sku_label"), "role:" + role, row["basis"])
+        if check:
+            assignments[aid] = dict(check, role=role, verified=True, proposed_basis=row["basis"])
+        else:
+            omissions.append({"kind": role, "reason": f"{aid}: failed source photo role review"})
     accepted = []
     for fact, key in batch:
         ev = fact["evidence"][0]
-        ok = fact["id"] in approved
-        if ev["mode"] in {"ocr", "visual"}:
+        if ev["mode"] != "text":
             aid = ev["asset_id"]
-            verification = visual.get(fact["id"], {})
-            ok = (ok and aid in in_batch and verification.get("asset_id") == aid
-                  and verification.get("selected_sku") is True and verification.get("object") == "product"
-                  and (assets[aid]["role"] in {"sku","product","detail","scene"} or aid in confirmed
-                       or ocr_sku_match(ev, verification, {i: assets[i] for i in in_batch}, context["sku"])))
-            if ev["mode"] == "ocr":
-                ok = ok and verification.get("transcription") == ev["quote"]
-            if ok:
-                ev["verification"] = verification
-        if ok:
-            accepted.append((fact, key))
+            statement = f'{ev["quote"]} / {fact["ru"]}'
+            check = _audit_source(root, assets, sku, anchor, aid, ev.get("sku_label"), ev["mode"],
+                                  statement, region=ev["region"], transcription=ev["quote"] if ev["mode"] == "ocr" else "")
+            if check:
+                ev.update(anchor_id=check["anchor_id"], sku_label=check["sku_label"])
+            ok = check and (assets[aid]["role"] in {"sku", "product", "detail", "scene"} or aid in assignments
+                            or ocr_sku_match(ev, check, assets, sku))
+            if not ok:
+                omissions.append({"kind": fact["kind"], "reason": f"{ev['source_id']}: failed evidence review"})
+                continue
+            ev["verification"] = check
+        accepted.append((fact, key))
+    approved = _audit_text(accepted, context)
+    translated = []
+    for fact, key in accepted:
+        ev = fact["evidence"][0]
+        if ev["mode"] == "visual" or fact["id"] in approved:
+            translated.append((fact, key))
         else:
-            omissions.append({"kind": fact["kind"], "reason": f"{ev['source_id']}: failed evidence review"})
-    return accepted
+            omissions.append({"kind": fact["kind"], "reason": f"{ev['source_id']}: failed translation review"})
+    return translated
 
 
 def _already_reviewed(row, reviewed):
@@ -376,7 +426,8 @@ def _candidates(product, sources, assets, root, mode, omissions):
             roles = output.get("asset_roles", [])
             if not isinstance(roles, list) or any(
                 not isinstance(r, dict) or r.get("asset_id") not in ids
-                or r.get("role") not in {"product","detail","scene"} or not r.get("basis") for r in roles
+                or r.get("role") not in {"product","detail","scene"} or not isinstance(r.get("basis"), str)
+                or not r["basis"].strip() or not isinstance(r.get("sku_label", ""), (str, type(None))) for r in roles
             ):
                 raise ValueError("Invalid proposed image role")
             batch = []
@@ -397,7 +448,7 @@ def _candidates(product, sources, assets, root, mode, omissions):
                 candidate = _fact(row, source, assets, product, idx, omissions)
                 if candidate:
                     batch.append(candidate)
-            candidates.extend(_audit_batch(batch, roles, context, images, ids, anchor, assets, assignments, omissions))
+            candidates.extend(_audit_batch(batch, roles, context, root, anchor, assets, assignments, omissions))
     return candidates, suggestions, assignments
 
 

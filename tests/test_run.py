@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -100,7 +101,7 @@ class RunTests(unittest.TestCase):
         self.assertTrue(prompts)
         self.assertFalse(any("WPT" in p for p in prompts))
 
-    def test_cli_accepts_gallery_confirmed_by_independent_sku_review(self):
+    def test_new_plan_with_legacy_gallery_confirmation_cannot_reach_render(self):
         prepare = run.prepare_product
         plan_for = run.make_plan
         def prepare_with_gallery(*args, **kwargs):
@@ -113,9 +114,61 @@ class RunTests(unittest.TestCase):
             result["asset_roles"] = {"piece":{"role":"product","basis":"matching red cup and printed SKU",
                                               "sku_label":"101","verified":True}}
             return result
-        with patch("pipeline.run.prepare_product", prepare_with_gallery), patch("pipeline.run.make_plan", reviewed):
-            run.execute(run.parser().parse_args(self.args))
+        with patch("pipeline.run.prepare_product", prepare_with_gallery), patch("pipeline.run.make_plan", reviewed), \
+                patch("pipeline.run._render", side_effect=AssertionError("unverified card reached renderer")):
+            with self.assertRaisesRegex(ValueError, "Image 2.5"):
+                run.execute(run.parser().parse_args(self.args))
+        self.assertNotIn("plan", self.data(".state/cache.json"))
+
+    def write_legacy_plan(self):
+        plan = self.data("plan.json")
+        plan["asset_roles"] = {"piece":{"role":"product","basis":"legacy Kimi comparison",
+                                        "sku_label":"101","verified":True}}
+        file = self.out / "plan.json"
+        file.write_text(json.dumps(plan))
+        cache = self.data(".state/cache.json")
+        cache["plan"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        (self.out / ".state/cache.json").write_text(json.dumps(cache))
+
+    def test_cached_legacy_plan_rebuilds_in_place_and_survives_interrupted_verification(self):
+        from pipeline.image_review import ReviewUnavailable
+        args = run.parser().parse_args(self.args)
+        run.execute(args)
+        self.write_legacy_plan()
+        old_images = {p.name:p.read_bytes() for p in (self.out/"images").iterdir()}
+        with patch("pipeline.run.make_plan", side_effect=ReviewUnavailable("retry source verification")), \
+                patch("pipeline.run._render", side_effect=AssertionError("unverified card reached renderer")):
+            with self.assertRaises(ReviewUnavailable):
+                run.execute(args)
+        with patch("pipeline.run.prepare_product", side_effect=AssertionError("redownloaded")), \
+                patch("pipeline.run.make_plan", wraps=run.make_plan) as planner:
+            run.execute(args)
+            run.execute(args)
+            planner.assert_called_once()
+        self.assertEqual(old_images, {p.name:p.read_bytes() for p in (self.out/"images").iterdir()})
         self.assertTrue(self.data("qa.json")["passed"])
+
+    def test_cached_legacy_plan_cannot_reuse_cloud_original_or_pending_operation(self):
+        args = run.parser().parse_args(self.args)
+        run.execute(args)
+        self.write_legacy_plan()
+        old_plan = (self.out/"plan.json").read_bytes()
+        cache_file = self.out/".state/cache.json"
+        cache = self.data(".state/cache.json")
+        with patch("pipeline.run._render", side_effect=AssertionError("unverified card reached renderer")), \
+                patch("pipeline.run.make_plan", side_effect=AssertionError("replanned with stale cloud state")):
+            cache.setdefault("cloud_originals", {})["hero"] = {"sha256":"0"*64}
+            cache_file.write_text(json.dumps(cache))
+            with self.assertRaisesRegex(ValueError, "new output directory"):
+                run.execute(args)
+            cache["cloud_originals"].clear()
+            cache_file.write_text(json.dumps(cache))
+            operation = self.out/".state/operations/hero/state.json"
+            operation.parent.mkdir(parents=True)
+            operation.write_text('{"operation":"pending"}')
+            with self.assertRaisesRegex(ValueError, "new output directory"):
+                run.execute(args)
+        self.assertEqual((self.out/"plan.json").read_bytes(), old_plan)
 
     def test_cloud_resume_reuses_prepared_product_plan_and_relayouts_without_resubmission(self):
         self.args[-1] = "nervgate"

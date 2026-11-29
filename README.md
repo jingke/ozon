@@ -4,7 +4,7 @@
 
 ![红色 WPT 扑克牌最终六图，含商品主图、牌背细节、角标、用途、牌身尺寸和握牌场景](samples/wpt-red/preview.webp)
 
-真实运行得到六张 NervGate 原图。最终样例中，主图、卖点和场景使用云端画面，细节、用途和尺寸使用供应商照片重新排版。可从以下入口逐图比较成品与原稿。[最终 PNG](samples/wpt-red/run/images) · [六张云端原图](samples/wpt-red/run/originals) · [逐图质检与修正](samples/wpt-red/REVIEW.md)
+真实运行得到六张 NervGate 原图和六份 `GPT-Image-2.5-Flare` 成图核验回执。主图、卖点和场景采用云端画面，细节、用途和尺寸采用供应商照片重新排版。五张成图复核通过，细节图因右边和下边裁切保留 `review`，整组状态为 `review`。[最终 PNG](samples/wpt-red/run/images) · [六张云端原图](samples/wpt-red/run/originals) · [逐图质检与回执](samples/wpt-red/REVIEW.md)
 
 ## 本地复现
 
@@ -25,7 +25,7 @@ Windows PowerShell 可用 `.venv\Scripts\Activate.ps1` 激活环境。俄语排�
 
 ## 使用模型理解商品与生成图片
 
-将 `.env.example` 复制为项目根目录的 `.env`。在 `REASONING_BASE_URL`、`REASONING_API_KEY`、`REASONING_MODEL` 填入支持图像输入的聊天服务配置。在 `IMAGE_API_KEY` 填入拥有生图权限的 NervGate Key，默认精确型号为 `GPT-Image-2.5-Flare`。每张规划图第一次调用生图服务时会提交一个生成请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+将 `.env.example` 复制为项目根目录的 `.env`。`REASONING_BASE_URL`、`REASONING_API_KEY`、`REASONING_MODEL` 配置支持图片输入的 Kimi 聊天服务。`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。可通过 `IMAGE_MODEL` 选择商品原图生成模型，默认 `GPT-Image-2.5-Flare`。来源图片和成图的视觉核验均固定使用 `GPT-Image-2.5-Flare`。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
 
 ```bash
 python -m pipeline run \
@@ -34,11 +34,21 @@ python -m pipeline run \
   --analysis model --renderer nervgate --visual-review --out outputs/wpt-cloud
 ```
 
-模型会看到商品材料和实际图片。普通采集导出由模型提取俄语事实，再独立核对译文与原文。输入包含已核对的双语事实时，程序保留对应译文，并让模型按事实和图片规划套图。生图服务接收商品参考图，俄语标题、数字与单位由本地排版绘制。
+Kimi 读取商品材料和实际图片，负责初提取、规划和纯文本译文核对。输入包含已核对的双语事实时，程序保留对应译文。对普通采集导出中的候选图片角色和图片事实，Flare 独立比对参考与来源图片，程序在本地读回复核回执。OCR 类事实的云端复核提示隐藏候选抄录内容，程序将回执中的读数与候选原文比对。生图服务接收商品参考图，俄语标题、数字与单位由本地排版绘制。
 
 遇到中断，在同一目录重跑同一命令。同一张图通过原操作编号恢复。新商品、新 SKU 或改变输入时请使用新目录。若比对发现某张云端图改变了商品细节，可给同一命令加 `--photo-for detail`，按选定角色改用原始素材排版；也可明确指定经核对的同款素材。完整保留每次重跑需要的修正参数，样例使用 `--photo-for detail --photo-for dimensions --photo-for function=red-deck`。首次自动规划保存在 `plan.json`，采用修正后的规划在 `effective-plan.json`，全部云端原图在 `originals/`。
 
-可选模型复核遇到配额或网络问题时，`visual-review.json` 记录状态、原因和待核对图。用同一参数加 `--visual-review` 重跑可继续未完成的复核；生成和自动质检有各自的结果。样例的逐图对照和最终文字识别见[质检记录](samples/wpt-red/REVIEW.md)。
+## 单独复核已完成的套图
+
+已经生成的套图可直接从其输出目录复核。新增回执只需 `IMAGE_API_KEY`，`IMAGE_BASE_URL` 默认指向 NervGate。命令读取归档中的商品、规划、原始参考和最终 PNG，校验图片摘要，并复用匹配的 `visual-evidence/` 回执和 `visual-review.json`。保留同一输出目录及 `.state/` 可继续未交付的原操作。[完成归档示例](samples/wpt-red/run)
+
+```bash
+python -m pipeline review --out samples/wpt-red/run
+```
+
+本地 OCR 可使用 Tesseract，安装英文 `eng` 和俄文 `rus` 语言包。核对包含中文的来源抄录或 SKU 标签时加装简体中文 `chi_sim`。macOS 可使用 Swift 调用系统 Vision，未安装命令行工具时可执行 `xcode-select --install`。已归档回执可在本地读回，俄语成图数字检查也在本地执行。[本地 OCR](pipeline/report_ocr.py)
+
+Flare 收到分别标记编号的参考图和成图，输出含两个编号、主体、文案和版式判定的 PNG 回执。本地 OCR 从成图像素独立读取数字与单位，尺寸图分别核对正文、横轴宽度和纵轴高度。读不到或发现数字不一致时保留 `review`，服务未交付的状态及待处理图写入 `visual-review.json`。真实把正文 `88` 改成 `98` 的对照中，Flare 回执仍给文案 `PASS`，本地 OCR 读回了 `98`。[质检记录](samples/wpt-red/REVIEW.md) · [成图数字测试](tests/test_caption_ocr.py)
 
 ## 换成自己的 1688 商品
 
@@ -51,11 +61,11 @@ python -m pipeline run \
 | 想检查的功能 | 代码入口 | 运行后查看 |
 | --- | --- | --- |
 | 某张照片或某项规格来自哪个 SKU | [商品导入](pipeline/product.py) | `product.json`、本地素材 |
-| 哪些事实可用，哪些卖点或图型被省略 | [事实与套图规划](pipeline/planning.py) · [视觉模型客户端](pipeline/llm.py) | `facts.json`、`plan.json` |
+| 哪些事实可用，哪些卖点或图型被省略 | [事实与套图规划](pipeline/planning.py) · [Kimi 客户端](pipeline/llm.py) · [来源图片核验](pipeline/source_review.py) | `facts.json`、`plan.json`、`source-visual-evidence/` |
 | 一段俄语对应哪条证据 | [文案与分图](pipeline/planning.py) | `copy.json` 的事实 ID 对照 `facts.json` 中的来源 ID |
 | 每张云端图如何提交、领取与恢复 | [NervGate 调用](pipeline/nervgate.py) | `originals/`、运行目录中的私有状态 |
 | 商品主体、俄语和尺寸如何排版 | [图片渲染](pipeline/render.py) | `images/` 下的最终 PNG |
-| 哪些检查可自动下结论，哪些需要看图 | [质检](pipeline/quality.py) | `qa.json`、启用模型复核时的 `visual-review.json` |
+| 如何核对成图主体、文案、版式和尺寸数值 | [质检](pipeline/quality.py) · [成图核验回执](pipeline/image_review.py) · [成图数字 OCR](pipeline/caption_ocr.py) | `qa.json`、`visual-review.json`、`visual-evidence/` |
 | 从命令行如何贯通这些步骤 | [运行流程](pipeline/run.py) · [命令入口](pipeline/__main__.py) | `manifest.json` |
 
 面试时可以从尺寸图的数值入手。最终文案通过 `f8` 找到事实，再按来源 ID 回到供应商参数图。将输入中的本体尺寸与包装字段作对照，可解释规划器为何只接受牌身数值。图片恢复、错误输入、俄语排版等行为都有独立测试，可按功能单独运行，例如 `python -m unittest discover -s tests -p 'test_nervgate.py' -v`。[尺寸图](samples/wpt-red/run/images/dimensions.png) · [文案](samples/wpt-red/run/copy.json) · [事实](samples/wpt-red/run/facts.json) · [来源](samples/wpt-red/input/evidence.json)

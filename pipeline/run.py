@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .nervgate import generate_image
-from .planning import CARD_RULES, legal_asset_roles, make_plan
+from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
 from .product import prepare_product
 from .quality import card_heading, check_set, review_images
 from .render import render_card
@@ -19,7 +19,10 @@ from .storage import locked, write_bytes, write_json
 
 def parser():
     command = argparse.ArgumentParser(prog="python -m pipeline")
-    run = command.add_subparsers(required=True).add_parser("run", help="Generate an Ozon image set")
+    commands = command.add_subparsers(dest="command", required=True)
+    review = commands.add_parser("review", help="Review the final images in a completed output directory")
+    review.add_argument("--out", type=Path, required=True)
+    run = commands.add_parser("run", help="Generate an Ozon image set")
     run.add_argument("--input", type=Path, required=True, help="Collector export JSON")
     run.add_argument("--sku", required=True)
     selection = run.add_mutually_exclusive_group()
@@ -130,11 +133,25 @@ def _prepare(args, root, raw, evidence, base, signature, cache, cache_file):
         write_json(root / "product.json", product)
         cache.update(product=_sha((root / "product.json").read_bytes()), materials=materials)
         write_json(cache_file, cache)
+    plan = None
     if "plan" in cache:
         plan = _read(_verified(root, "plan.json", cache["plan"]))
-    else:
+        issues = source_evidence_issues(product, plan, root)
+        if issues:
+            operations = root / ".state" / "operations"
+            if cache.get("cloud_originals") or any(operations.glob("*/state.json")):
+                raise ValueError(f"Cached plan has unverified Image 2.5 source evidence and existing cloud "
+                                 f"operations; use a new output directory. {issues[0][1]}")
+            # Mark the old plan stale before replacement so an interrupted write retries planning.
+            del cache["plan"]
+            write_json(cache_file, cache)
+            plan = None
+    if plan is None:
         print(f"Planning Russian cards ({args.analysis})…", flush=True)
         plan = make_plan(product, root, mode=args.analysis)
+        issues = source_evidence_issues(product, plan, root)
+        if issues:
+            raise ValueError(f"Plan failed Image 2.5 source verification: {issues[0][1]}")
         write_json(root / "plan.json", plan)
         cache["plan"] = _sha((root / "plan.json").read_bytes())
         write_json(cache_file, cache)
@@ -213,6 +230,52 @@ def _render(args, root, product, card, asset, planned_asset, photo_for, cache, c
     return result
 
 
+def _visual_review(root, product, plan, manifest, *, request):
+    report_file = root / "visual-review.json"
+    cache_file = root / ".state" / "visual-reviews.json"
+    if request or report_file.exists() or cache_file.exists():
+        review = review_images(product, plan, root, manifest["rendered"], cache_path=cache_file, request=request)
+        write_json(report_file, review)
+        manifest["visual_review_status"] = review["status"]
+        manifest.pop("visual_review_reason", None)
+        if "reason" in review:
+            manifest["visual_review_reason"] = review["reason"]
+    detail = manifest.get("visual_review_reason", "")
+    print(f"Visual review: {manifest['visual_review_status']} {detail}".rstrip(), flush=True)
+
+
+def review_archive(directory):
+    root = directory.resolve()
+    manifest_file = _local(root, "manifest.json")
+    if any(p.is_symlink() for p in root.rglob("*")):
+        raise ValueError("Output directory must not contain symlinks")
+    with locked(root / ".state" / "run.lock"):
+        manifest = _read(manifest_file)
+        if manifest.get("status") != "complete":
+            raise ValueError("Visual review requires a completed output directory")
+        product = _read(_local(root, "product.json"))
+        if "effective_plan" in manifest or (root / "effective-plan.json").is_file():
+            plan = _read(_local(root, manifest.get("effective_plan", "effective-plan.json")))
+        else:
+            original = _read(_local(root, manifest.get("original_plan", "plan.json")))
+            plan, _ = _effective_plan(original, product, manifest.get("photo_for", []))
+        if manifest.get("sku") != product["sku"]:
+            raise ValueError("Archived SKU differs from the rendered set")
+        materials = {a["id"]: a["path"] for a in product["assets"]}
+        for item in manifest["rendered"]:
+            _verified(root, item["path"], item["sha256"])
+            reference = _local(root, materials[item["asset_id"]])
+            if item.get("reference", materials[item["asset_id"]]) != materials[item["asset_id"]]:
+                raise ValueError(f"Archived reference differs for {item['kind']}")
+            # prepare_product stores each supplier photo under its SHA-256 prefix.
+            digest = _sha(reference.read_bytes())
+            if not reference.stem.endswith("-" + digest[:16]):
+                raise ValueError(f"Archived reference digest differs for {item['kind']}")
+        _visual_review(root, product, plan, manifest, request=True)
+        write_json(manifest_file, manifest)
+        return manifest
+
+
 def execute(args):
     input_bytes = args.input.read_bytes()
     evidence_bytes = args.evidence.read_bytes() if args.evidence else None
@@ -238,7 +301,6 @@ def execute(args):
                         visual_review_status="pending")
         write_json(root / "manifest.json", manifest)
         write_json(root / "qa.json", {"status": "pending", "passed": False, "issues": []})
-        visual_path = root / "visual-review.json"
         try:
             cache = _read(cache_file) if cache_file.is_file() else {}
             write_bytes(root / "collector.json", input_bytes)
@@ -273,16 +335,7 @@ def execute(args):
             manifest["qa_status"] = "passed" if qa["passed"] else "failed"
             if not qa["passed"]:
                 raise ValueError(f"Output failed QA: {qa['issues']}")
-            review_cache = state / "visual-reviews.json"
-            if args.visual_review or visual_path.exists() or review_cache.exists():
-                review = review_images(product, plan, root, manifest["rendered"], cache_path=review_cache,
-                                       request=args.visual_review)
-                write_json(visual_path, review)
-                manifest["visual_review_status"] = review["status"]
-                if "reason" in review:
-                    manifest["visual_review_reason"] = review["reason"]
-            detail = manifest.get("visual_review_reason", "")
-            print(f"Visual review: {manifest['visual_review_status']} {detail}".rstrip(), flush=True)
+            _visual_review(root, product, plan, manifest, request=args.visual_review)
             manifest["status"] = "complete"
         except Exception as exc:
             manifest.update(status="failed", error=type(exc).__name__)
@@ -295,11 +348,14 @@ def execute(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.analysis == "model" or args.renderer == "nervgate" or args.visual_review:
+    if args.command == "review" or args.analysis == "model" or args.renderer == "nervgate" or args.visual_review:
         from dotenv import load_dotenv
         load_dotenv()
     try:
-        execute(args)
+        if args.command == "review":
+            review_archive(args.out)
+        else:
+            execute(args)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:
         print(f"Run failed: {exc}", file=sys.stderr)
         return 1

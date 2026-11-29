@@ -1,6 +1,6 @@
 # 红色 WPT 扑克牌套图验收
 
-选定 SKU 为 `5101809700294`，一副红色 WPT 扑克牌。程序读取 5 份图片素材、9 条经核实的商品事实，规划了六类卡片。NervGate 的 `GPT-Image-2.5-Flare` 对六份带参考图的请求都返回了 HTTP 200，六张响应图片均已解码保存。最终 PNG 均为 900 × 1200。下列修正使用原运行目录重排，沿用了已经交付的云端原图。[输入与事实来源](SOURCES.md) · [生成记录](run/manifest.json) · [首版总览](first-pass.webp) · [最终总览](preview.webp)
+选定 SKU 为 `5101809700294`，一副红色 WPT 扑克牌。程序读取 5 份图片素材、9 条经核实的商品事实，规划了六类卡片。NervGate 的 `GPT-Image-2.5-Flare` 对六份带参考图的生成请求均返回 HTTP 200，六张原图已解码保存。最终 PNG 均为 900 × 1200。重排沿用了原运行目录中已经交付的云端原图。[输入与事实来源](SOURCES.md) · [生成记录](run/manifest.json) · [首版总览](first-pass.webp) · [最终总览](preview.webp)
 
 | 图 | 首次输出与原素材对照 | 最终处理 |
 | --- | --- | --- |
@@ -18,7 +18,22 @@
 3. 核对成图是否可解码、分辨率是否一致、文字是否落在排版区域、文件摘要及事实来源能否对应。样例自动质检的 `passed` 为 `true`，`issues` 为空。[自动质检](run/qa.json)
 4. 逐张打开最终图片对照参考照片。另在 macOS 上用 Vision 对最终 PNG 执行俄语 OCR，六个标题与全部正文均可从画面读回。尺寸图识别到了正文的 88 和 63，以及两条尺寸线的标签；OCR 会把乘号读作西里尔字母 х，也会把小字号的“мм”识别为拉丁字母 MM，已结合成图与文案核对。小字号产品商标同样需要看原图。
 
-本次商品规划成功使用真实视觉推理服务。可选的最后一轮 Kimi 逐图复核遇到 HTTP 429，六张均列为待模型复核。上表记录来自对实际图像的独立逐张查看及自动检查。相同参数重跑可续做模型复核。[模型服务状态](run/visual-review.json)
+## GPT-Image-2.5-Flare 成图复核
+
+六张成图逐张与对应参考图一起送审，六份 PNG 回执均由 Apple Vision 读回。主图、卖点、用途、尺寸和场景五张为 `pass`。细节图的商品主体和文案为 `pass`，版式因右边和下边裁切为 `flag`，单图及整组均保留 `review`。归档中待交付清单为空，可用 `python -m pipeline review --out samples/wpt-red/run` 复用现有回执。[复核汇总](run/visual-review.json)
+
+| 成图 | 复核结论 | 回执 PNG |
+| --- | --- | --- |
+| 主图 | `pass`，成图 OCR 读回 55 张 | [主图回执](run/visual-evidence/hero-f4f68d3cc237abca0bd011d46e7b402551154f44978f19947907a8e4b6ff582f.png) |
+| 细节 | `review`，右边和下边裁切 | [细节回执](run/visual-evidence/detail-dd66390e5e8564e910a46333f1f992f0381c1af7aeae3773fdaecb81ec185bb4.png) |
+| 卖点 | `pass` | [卖点回执](run/visual-evidence/benefit-1a68f1791d1c9c19716feb5921ef858baf91f4032afeaa35addb23b417e0d45a.png) |
+| 用途 | `pass` | [用途回执](run/visual-evidence/function-98a1a4a7bd447b7c0ce92590a2bd5e4ecd736fe4b074e34c02605836cbb2f888.png) |
+| 尺寸 | `pass`，正文和图示两轴的读数均相符 | [尺寸回执](run/visual-evidence/dimensions-e551fbcafbb078356b7f19c855b0538572e14f8c4bd3c55d86718e43d15cc23e.png) |
+| 场景 | `pass` | [场景回执](run/visual-evidence/scene-9d81e0a166743f99e57047de3a2ef80e3cf76fd0ca613faea58471298da68d95.png) |
+
+程序从成图像素的三个区域分别核对尺寸正文 `88 × 63 мм`、图示横轴 `63 мм` 和纵轴 `88 мм`。在另一次真实对照中，正文首个数值从 `88` 改为 `98`，Flare 仍给文案 `PASS` 并复述 `88 × 63 мм`。本地 OCR 从修改后的 PNG 读回 `98 × 63 мм`，数字核对将该图置为 `review`。回归测试覆盖模型漏报、实际 PNG 读数和两轴核对。[成图数字回归测试](../../tests/test_caption_ocr.py)
+
+来源图片另做了一次商品图角色对照。两份附件都使用已确认的红色 SKU 原图，以不同编号分别作为参考与候选。Flare 回执读回两个编号、牌面设计和商标，商品图角色核验通过。这次对照的范围限于同图角色验证，跨 SKU 区分能力仍待测试。Kimi 用于初提取、规划和纯文本译文核对，视觉核验由 Flare 和本地 OCR 完成。[原图](input/media/red-sku.jpg) · [来源核验记录](source-check/result.json) · [来源核验回执](source-check/source-visual-evidence/e8c056781f4fef4c3c2cb02c440dc3f56f5859dd5b3f7ffbf56b4c5b2f52a269.png)
 
 ## 与 Ozon 参考的差距
 

@@ -95,17 +95,19 @@ def _result_png(client, item):
 
 
 def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
-                   *, client=None, poll_limit: int = 8) -> dict:
+                   *, client=None, poll_limit: int = 8, model: str | None = None,
+                   additional_references=()) -> dict:
     """Writes a verified PNG. Reusing a state directory can only recover its original task."""
     base = (os.environ.get("IMAGE_BASE_URL") or DEFAULT_BASE).rstrip("/")
-    model = os.environ.get("IMAGE_MODEL") or DEFAULT_MODEL
+    model = model or os.environ.get("IMAGE_MODEL") or DEFAULT_MODEL
     key = os.environ.get("IMAGE_API_KEY")
     if not key:
         raise ValueError("请配置 IMAGE_API_KEY")
     if urlsplit(base).scheme != "https" or not urlsplit(base).hostname or urlsplit(base).username or urlsplit(base).password:
         raise ValueError("IMAGE_BASE_URL 需要 HTTPS 服务地址")
     body = {"model": model, "prompt": prompt, "n": 1, "image_size": "1K",
-            "aspect_ratio": "1:1", "response_format": "b64_json", "image": [_reference(reference)]}
+            "aspect_ratio": "1:1", "response_format": "b64_json",
+            "image": [_reference(p) for p in (reference, *additional_references)]}
     digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     state_file = state_dir / "state.json"
     headers = {"Authorization": f"Bearer {key}"}

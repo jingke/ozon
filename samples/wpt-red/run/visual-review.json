@@ -1,14 +1,234 @@
 {
-  "method": "multimodal",
-  "status": "unavailable",
-  "cards": [],
-  "pending": [
-    "hero",
-    "detail",
-    "benefit",
-    "function",
-    "dimensions",
-    "scene"
+  "method": "image_report",
+  "model": "GPT-Image-2.5-Flare",
+  "protocol": "image25-report-v1",
+  "status": "review",
+  "cards": [
+    {
+      "kind": "hero",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: WPT playing cards, red back",
+        "Final: WPT playing cards, red back, with Russian caption: \"Игральные карты WPT\", \"Красная рубашка\", \"55 карт, включая карту для срезки\""
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/hero-f4f68d3cc237abca0bd011d46e7b402551154f44978f19947907a8e4b6ff582f.png",
+      "report_sha256": "18c0e28e92978ba92f87f7de48a919cc28093ccf550494714440e1b375ea802e",
+      "fingerprint": "f4f68d3cc237abca0bd011d46e7b402551154f44978f19947907a8e4b6ff582f",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "pass",
+        "regions": [
+          {
+            "region": "caption",
+            "box": [
+              46,
+              956,
+              847,
+              1153
+            ],
+            "expected": [
+              "55"
+            ],
+            "reader": "apple_vision",
+            "observed": [
+              "Игральные карты WPT",
+              "Красная рубашка",
+              "55 карт, включая карту для срезки"
+            ],
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "detail",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "flag"
+      },
+      "reasons": [
+        "Reference: WHITE PLAYING CARDS WITH RED GEOMETRIC BACK PATTERN AND BLACK ACE OF SPADES",
+        "Final: SAME RED-PATTERNED PLAYING CARDS AND BLACK ACE OF SPADES; CARD IMAGE CROPPED AT BOTTOM AND RIGHT EDGES"
+      ],
+      "decision": "review",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/detail-dd66390e5e8564e910a46333f1f992f0381c1af7aeae3773fdaecb81ec185bb4.png",
+      "report_sha256": "57f518778d979433d7bd011955f73a8145ad098aac276f9a91ad051a06e47ad6",
+      "fingerprint": "dd66390e5e8564e910a46333f1f992f0381c1af7aeae3773fdaecb81ec185bb4",
+      "model_decision": "review",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    },
+    {
+      "kind": "benefit",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: WHITE PLAYING CARD, BLACK ACE OF SPADES AND WPT GAME LOGO.",
+        "Final: MATCHING ACE OF SPADES CARD; RUSSIAN CAPTION IS EXACT AND FULLY LEGIBLE."
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/benefit-1a68f1791d1c9c19716feb5921ef858baf91f4032afeaa35addb23b417e0d45a.png",
+      "report_sha256": "2d47bce5bca35d75e512d9272c4ada77e3e92967ee641fb9edfd90d9f3d89232",
+      "fingerprint": "1a68f1791d1c9c19716feb5921ef858baf91f4032afeaa35addb23b417e0d45a",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    },
+    {
+      "kind": "function",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: WHITE POKER CARD BOXES WITH RED GEOMETRIC PATTERN AND RED BANDS; WHITE ACE OF SPADES WITH BLACK WPT GAME MARK",
+        "Final: SAME POKER CARD SET AND ACE OF SPADES; RUSSIAN CAPTION MATCHES EXACTLY AND IS FULLY LEGIBLE"
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/function-98a1a4a7bd447b7c0ce92590a2bd5e4ecd736fe4b074e34c02605836cbb2f888.png",
+      "report_sha256": "3ed99564d9d4a58fef989a70e629f87b2a789954679dba89c3c8effb1d70ab75",
+      "fingerprint": "98a1a4a7bd447b7c0ce92590a2bd5e4ecd736fe4b074e34c02605836cbb2f888",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    },
+    {
+      "kind": "dimensions",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: WHITE PLAYING CARD WITH BLACK ACE OF SPADES MARKINGS AND WPT GAME LOGO",
+        "Final: SAME WHITE ACE OF SPADES CARD WITH BLACK MARKINGS AND WPT GAME LOGO; CAPTION MATCHES EXACTLY"
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/dimensions-e551fbcafbb078356b7f19c855b0538572e14f8c4bd3c55d86718e43d15cc23e.png",
+      "report_sha256": "6c1b8b707167806e2374415f7d5ddb89e4bd3e7f11db7a8be453aa65c09a2da2",
+      "fingerprint": "e551fbcafbb078356b7f19c855b0538572e14f8c4bd3c55d86718e43d15cc23e",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "pass",
+        "regions": [
+          {
+            "region": "caption",
+            "box": [
+              46,
+              935,
+              423,
+              1129
+            ],
+            "expected": [
+              "88×",
+              "63 mm"
+            ],
+            "reader": "apple_vision",
+            "observed": [
+              "Размеры",
+              "Размер карты —",
+              "88 × 63 мм"
+            ],
+            "match": true
+          },
+          {
+            "region": "width_label",
+            "box": [
+              573,
+              1110,
+              770,
+              1200
+            ],
+            "expected": [
+              "63 mm"
+            ],
+            "reader": "apple_vision",
+            "observed": [
+              "63 мM"
+            ],
+            "match": true
+          },
+          {
+            "region": "height_label",
+            "box": [
+              749,
+              931,
+              900,
+              1089
+            ],
+            "expected": [
+              "88 mm"
+            ],
+            "reader": "apple_vision",
+            "observed": [
+              "88 MM"
+            ],
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "scene",
+      "model": "GPT-Image-2.5-Flare",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: TWO PLAYING CARDS: RED ACE OF HEARTS AND BLACK ACE OF SPADES",
+        "Final: SAME TWO ACES IN HAND ON BLUE FELT; CAPTION MATCHES AND IS FULLY VISIBLE"
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "apple_vision",
+      "report_file": "visual-evidence/scene-9d81e0a166743f99e57047de3a2ef80e3cf76fd0ca613faea58471298da68d95.png",
+      "report_sha256": "2ad6ea9c556ccfd312b0cfa07d7c1075163c591e7f090e8894e474d50b68feac",
+      "fingerprint": "9d81e0a166743f99e57047de3a2ef80e3cf76fd0ca613faea58471298da68d95",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    }
   ],
-  "reason": "provider HTTP 429"
+  "pending": []
 }

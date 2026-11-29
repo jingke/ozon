@@ -408,7 +408,7 @@
     }
   ],
   "qa_status": "passed",
-  "visual_review_status": "unavailable",
+  "visual_review_status": "review",
   "offer_id": "739997259706",
   "source_url": "https://detail.1688.com/offer/739997259706.html",
   "sku": {
@@ -417,6 +417,5 @@
   },
   "selection_reason": "红色单副有独立 SKU 原图；页内参数图能核实牌身尺寸和牌数，适合把牌背图案、角标与握牌场景分别呈现。",
   "original_plan": "plan.json",
-  "effective_plan": "effective-plan.json",
-  "visual_review_reason": "provider HTTP 429"
+  "effective_plan": "effective-plan.json"
 }

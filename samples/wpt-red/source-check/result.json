@@ -1,0 +1,49 @@
+{
+  "binding": {
+    "endpoint": "https://www.nervgate.com/v1",
+    "model": "GPT-Image-2.5-Flare",
+    "protocol": "image25-source-report-v1",
+    "sku": {
+      "id": "5101809700294",
+      "name": "WPT红色一副"
+    },
+    "anchor_id": "red-deck",
+    "asset_id": "red-deck",
+    "purpose": "role:product",
+    "statement": "Full original selected SKU photograph for the product image role.",
+    "region": "",
+    "transcription": "",
+    "sku_label": null,
+    "anchor": "fd04924ed9d7b244278b269e38d9d86c08a818ad34d971f49da0faf9f14954f0",
+    "source": "fd04924ed9d7b244278b269e38d9d86c08a818ad34d971f49da0faf9f14954f0"
+  },
+  "fingerprint": "e8c056781f4fef4c3c2cb02c440dc3f56f5859dd5b3f7ffbf56b4c5b2f52a269",
+  "input_photo": "../input/media/red-sku.jpg",
+  "photo_codes": {
+    "reference": "466072",
+    "source": "663615"
+  },
+  "report_file": "source-visual-evidence/e8c056781f4fef4c3c2cb02c440dc3f56f5859dd5b3f7ffbf56b4c5b2f52a269.png",
+  "report_sha256": "2657377084c76c0fd5718e09a00df57b18e645f4dda489dff0ce915d2c912506",
+  "report_size": [
+    1254,
+    1254
+  ],
+  "reader": "apple_vision",
+  "readback": [
+    "REF 466072",
+    "SOURCE 663615",
+    "MATCH YES",
+    "OBJECT PRODUCT",
+    "SUPPORT YES",
+    "BASIS Visible card design and",
+    "logo matches reference.",
+    "SUITABILITY YES"
+  ],
+  "matched": true,
+  "product": true,
+  "supported": true,
+  "readable": true,
+  "basis": "Visible card design and logo matches reference.",
+  "scope": "Both attachments use the confirmed red WPT SKU photo. This check assesses its product-image role and does not test cross-SKU discrimination."
+}
