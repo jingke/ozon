@@ -132,7 +132,9 @@ def _model_json(instruction, context, images):
     # Import only in model mode so offline replay never initializes the client.
     from .llm import chat
 
-    response = chat(instruction + "\nINPUT\n" + context, images=images, system=SYSTEM)
+    call_kind = {EXTRACT: "extract", TEXT_AUDIT: "text_audit"}.get(instruction, "chat")
+    response = chat(instruction + "\nINPUT\n" + context, images=images, system=SYSTEM,
+                    call_kind=call_kind, instruction_template=instruction)
     text = response.strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)

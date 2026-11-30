@@ -9,7 +9,7 @@ from unittest.mock import patch
 import httpx
 from openai import OpenAI
 
-from pipeline import llm
+from pipeline import llm, planning
 
 
 MODEL = "gpt-6.2-astra"
@@ -120,3 +120,59 @@ class AstraClientTests(unittest.TestCase):
                 self.events = events
                 with self.assertRaises(RuntimeError):
                     llm.chat("test")
+
+    def test_planning_traces_identify_template_across_products_and_report_actual_usage(self):
+        self.events = [completed('{"cards":[]}')]
+        self.events[0]["response"]["usage"] = {"input_tokens": 14, "output_tokens": 6, "total_tokens": 20}
+        with patch.object(llm, "observation", create=True) as start, patch.object(llm, "annotate", create=True) as update:
+            for instruction, product in ((planning.EXTRACT, "private SKU"), (planning.EXTRACT, "second SKU"),
+                                         (planning.TEXT_AUDIT, "private SKU")):
+                self.assertEqual(planning._model_json(instruction, product, ["https://private.example/photo"]),
+                                 {"cards":[]})
+        self.assertEqual(len(start.call_args_list), 3)
+        generations = [c.kwargs for c in start.call_args_list]
+        self.assertEqual([c.args for c in start.call_args_list], [("astra.responses",)] * 3)
+        self.assertEqual([g["metadata"]["call_kind"] for g in generations], ["extract", "extract", "text_audit"])
+        hashes = [g["metadata"]["template_sha256"] for g in generations]
+        self.assertRegex(hashes[0], r"^[0-9a-f]{64}$")
+        self.assertEqual(hashes[0], hashes[1])
+        self.assertNotEqual(hashes[0], hashes[2])
+        self.assertEqual(generations[0]["model"], MODEL)
+        self.assertEqual(generations[0]["input"]["image_count"], 1)
+        self.assertEqual(generations[0]["model_parameters"]["max_output_tokens"], llm.DEFAULT_MAX_TOKENS)
+        counts = [c.kwargs["usage_details"] for c in update.call_args_list if "usage_details" in c.kwargs]
+        self.assertEqual(counts, [{"input": 14, "output": 6}] * 3)
+        self.assertEqual(update.call_args.kwargs["output"], {"text_length": 12})
+        trace = repr((start.call_args_list, update.call_args_list))
+        for private in ("private SKU", "second SKU", "private.example", "reasoning-test", '{"cards":[]}',
+                        planning.EXTRACT[:30], planning.SYSTEM[:30]):
+            self.assertNotIn(private, trace)
+
+    def test_generation_omits_usage_if_provider_returns_no_counts(self):
+        with patch.object(llm, "observation", create=True), patch.object(llm, "annotate", create=True) as update:
+            self.assertEqual(llm.chat("private request", max_tokens=100, temperature=0.5), "Готово")
+        self.assertTrue(update.call_args)
+        self.assertFalse(any("usage_details" in c.kwargs for c in update.call_args_list))
+
+    def test_incomplete_response_reports_provider_usage_without_partial_reply(self):
+        event = completed("private partial result")
+        event.update(type="response.incomplete")
+        event["response"].update(status="incomplete", incomplete_details={"reason": "max_output_tokens"},
+                                 usage={"input_tokens": 17, "output_tokens": 3, "total_tokens": 20})
+        self.events = [event]
+        with patch.object(llm, "observation", create=True), patch.object(llm, "annotate", create=True) as update:
+            with self.assertRaisesRegex(RuntimeError, "不完整"):
+                llm.chat("do not trace this prompt")
+        self.assertTrue(update.call_args)
+        self.assertEqual(update.call_args.kwargs, {"usage_details": {"input": 17, "output": 3}})
+
+    def test_http_failure_traces_only_numeric_gateway_status(self):
+        for code in (401, 429):
+            response = httpx.Response(code, headers={"x-private": "private-header", "x-should-retry": "false"},
+                                      json={"error": {"message": "private error"}})
+            with self.subTest(code=code), httpx.Client(transport=httpx.MockTransport(lambda r: response)) as http, \
+                    patch("pipeline.llm.OpenAI", side_effect=lambda **kw: OpenAI(http_client=http, **kw)), \
+                    patch.object(llm, "annotate") as update:
+                with self.assertRaisesRegex(RuntimeError, f"HTTP {code}"):
+                    llm.chat("private prompt")
+                update.assert_called_once_with(metadata={"http_status": code})

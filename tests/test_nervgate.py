@@ -131,3 +131,121 @@ class NervGateTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.invoke(self.success)
         self.assertEqual(len(self.calls), 1)
+
+    def test_trace_describes_submission_recovery_and_cache_without_billing_duplicates(self):
+        from pipeline import nervgate
+        with patch.object(nervgate, "observation", create=True) as start, patch.object(nervgate, "annotate", create=True) as update:
+            with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(202, json={"status": "processing"}))) as client:
+                with self.assertRaises(RuntimeError):
+                    self.generate("private prompt", self.ref, self.root / "final.png", self.root / "operations/hero",
+                                  client=client, poll_limit=0)
+            with httpx.Client(transport=httpx.MockTransport(self.success)) as client:
+                for _ in range(2):
+                    self.generate("private prompt", self.ref, self.root / "final.png", self.root / "operations/hero",
+                                  client=client, poll_limit=0)
+        self.assertEqual(len(start.call_args_list), 3)
+        for entry in start.call_args_list:
+            self.assertEqual(entry.args, ("nervgate.image",))
+            self.assertEqual(entry.kwargs["model"], self.env["IMAGE_MODEL"])
+            self.assertEqual(entry.kwargs["input"]["image_count"], 1)
+            self.assertEqual(entry.kwargs["metadata"]["purpose"], "render")
+            self.assertEqual(entry.kwargs["metadata"]["card_kind"], "hero")
+        modes = [c.kwargs["metadata"]["operation_mode"] for c in update.call_args_list
+                 if "operation_mode" in c.kwargs.get("metadata", {})]
+        self.assertEqual(modes, ["submit", "resume", "cache"])
+        trace = repr((start.call_args_list, update.call_args_list))
+        for private in ("private prompt", "unit-test-secret", "gateway.example", "base64", str(self.root), "nerv-idem"):
+            self.assertNotIn(private, trace)
+
+    def test_trace_labels_review_operations_and_omits_arbitrary_model_strings(self):
+        from pipeline import nervgate
+        with patch.object(nervgate, "observation", create=True) as start, patch.object(nervgate, "annotate", create=True):
+            with httpx.Client(transport=httpx.MockTransport(self.success)) as client:
+                for folder in ("review-operations", "source-review-operations"):
+                    self.generate("private instructions", self.ref, self.root / "detail-private.png",
+                                  self.root / folder / "private-id", client=client, model="https://secret.example/token",
+                                  additional_references=(self.ref,))
+        self.assertEqual(len(start.call_args_list), 2)
+        review, verify = [c.kwargs for c in start.call_args_list]
+        self.assertEqual(review["metadata"]["purpose"], "final_review")
+        self.assertEqual(review["metadata"]["card_kind"], "detail")
+        self.assertEqual(verify["metadata"]["purpose"], "source_verification")
+        self.assertNotIn("card_kind", verify["metadata"])
+        self.assertEqual(verify["input"]["image_count"], 2)
+        for private in ("secret.example", "private"):
+            self.assertNotIn(private, repr(start.call_args_list))
+
+    def test_trace_distinguishes_poll_http_status_and_attempts_from_cached_delivery(self):
+        from pipeline import nervgate
+        responses = iter([httpx.Response(202, headers={"Retry-After": "0"}, json={"status": "processing"}),
+                          httpx.Response(429, json={"status": "private-response", "error": "private-message"}),
+                          httpx.Response(401, json={"status": "private-response"})])
+        def fields(update):
+            metadata = {}
+            for call in update.call_args_list:
+                metadata.update(call.kwargs.get("metadata", {}))
+            self.assertNotIn("private-", repr(metadata))
+            return metadata
+        with patch.object(nervgate, "annotate") as update:
+            for code, mode, calls in [(429, "submit", 2), (401, "resume", 1)]:
+                update.reset_mock()
+                with self.assertRaisesRegex(RuntimeError, f"HTTP {code}"):
+                    self.invoke(lambda r: next(responses), polls=1)
+                metadata = fields(update)
+                self.assertEqual(metadata.get("http_status"), code)
+                self.assertEqual(metadata.get("operation_request_count"), calls)
+                self.assertEqual(metadata["operation_mode"], mode)
+            update.reset_mock()
+            self.invoke(self.success)
+            self.assertEqual(fields(update).get("http_status"), 200)
+            self.assertEqual(fields(update).get("operation_request_count"), 1)
+            update.reset_mock()
+            self.invoke(self.success)
+            self.assertNotIn("http_status", fields(update))
+            self.assertEqual(fields(update).get("operation_request_count"), 0)
+            self.assertEqual(fields(update)["operation_mode"], "cache")
+        self.assertEqual(len(self.calls), 4)
+
+    def test_timed_out_poll_counts_attempt_and_keeps_last_received_status(self):
+        from pipeline import nervgate
+        def processing(request):
+            if request.method == "GET":
+                raise httpx.ReadTimeout("private error", request=request)
+            return httpx.Response(202, headers={"Retry-After": "0"}, json={"status": "processing"})
+        with patch.object(nervgate, "annotate") as update, self.assertRaises(RuntimeError):
+            self.invoke(processing, polls=1)
+        metadata = {}
+        for call in update.call_args_list:
+            metadata.update(call.kwargs.get("metadata", {}))
+        self.assertEqual(metadata.get("operation_request_count"), 2)
+        self.assertEqual(metadata.get("http_status"), 202)
+
+    def test_trace_normalizes_known_model_case_while_gateway_receives_configured_spelling(self):
+        from pipeline import nervgate
+        with patch.dict(os.environ, {"IMAGE_MODEL": "gpt-image-2.5-flare"}), patch.object(nervgate, "observation") as start:
+            self.invoke(self.success)
+        self.assertEqual(json.loads(self.calls[0].content)["model"], "gpt-image-2.5-flare")
+        self.assertEqual(start.call_args.kwargs["model"], "GPT-Image-2.5-Flare")
+
+    def test_trace_separates_private_file_download_status_from_operation_status(self):
+        from pipeline import nervgate
+        url = "https://private-file.example/image?signature=private-signature"
+        for status in (403, 200):
+            def deliver(request):
+                if request.url.host == "gateway.example":
+                    return httpx.Response(200, json={"data": [{"url": url}]})
+                return httpx.Response(status, content=self.jpeg)
+            with self.subTest(status=status), patch.object(nervgate, "annotate") as update:
+                if status == 403:
+                    with self.assertRaisesRegex(RuntimeError, "图片下载 HTTP 403"):
+                        self.invoke(deliver)
+                else:
+                    self.assertTrue(self.invoke(deliver).is_file())
+                fields = {}
+                for call in update.call_args_list:
+                    fields.update(call.kwargs.get("metadata", {}))
+                self.assertEqual(fields["http_status"], 200)
+                self.assertEqual(fields["operation_request_count"], 1)
+                self.assertEqual(fields.get("download_http_status"), status)
+                self.assertNotIn("private-file", repr(update.call_args_list))
+                self.assertNotIn("private-signature", repr(update.call_args_list))

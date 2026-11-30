@@ -17,6 +17,7 @@ import httpx
 from PIL import Image, ImageOps
 
 from .storage import locked, write_bytes, write_json
+from .tracing import annotate, observation
 
 
 DEFAULT_BASE = "https://www.nervgate.com/v1"
@@ -81,6 +82,7 @@ def _result_png(client, item):
         if addr and not addr.is_global:
             raise RuntimeError("图片下载地址无效")
         code, _, data = _request(client, "GET", url)
+        annotate(metadata={"download_http_status": code})
         if code != 200:
             raise RuntimeError(f"图片下载 HTTP {code}，请恢复原操作")
     try:
@@ -92,6 +94,19 @@ def _result_png(client, item):
             return buf.getvalue()
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         raise RuntimeError("返回的数据无法解码为有效图片") from exc
+
+
+def _operation_metadata(state_dir: Path, target: Path) -> dict:
+    folder = state_dir.parent.name
+    purpose = {"operations": "render", "review-operations": "final_review",
+               "source-review-operations": "source_verification"}.get(folder, "image")
+    metadata = {"purpose": purpose}
+    if purpose in {"render", "final_review"}:
+        # Only fixed card labels may leave the process. Both paths can contain private identifiers.
+        kind = state_dir.name if purpose == "render" else target.name.partition("-")[0]
+        if kind in {"hero", "detail", "benefit", "function", "dimensions", "scene"}:
+            metadata["card_kind"] = kind
+    return metadata
 
 
 def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
@@ -112,15 +127,21 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
     state_file = state_dir / "state.json"
     headers = {"Authorization": f"Bearer {key}"}
     connection = nullcontext(client) if client is not None else httpx.Client(timeout=httpx.Timeout(600, connect=20))
-    with locked(state_dir / "operation.lock"), connection as http:
+    trace_model = DEFAULT_MODEL if model.casefold() == DEFAULT_MODEL.casefold() else "custom"
+    with observation("nervgate.image", as_type="generation", model=trace_model,
+                     metadata=_operation_metadata(state_dir, target), input={"image_count": len(body["image"])},
+                     model_parameters={"image_size": body["image_size"], "aspect_ratio": body["aspect_ratio"], "n": 1}), \
+            locked(state_dir / "operation.lock"), connection as http:
         if state_file.exists():
             state = json.loads(state_file.read_text(encoding="utf-8"))
             if state["input_sha256"] != digest or state["base"] != base:
                 raise ValueError("原任务的输入已变更，请选择新的运行目录")
             cached = state.get("output_sha256")
             if cached and target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == cached:
+                annotate(metadata={"operation_mode": "cache", "operation_request_count": 0}, output={"status": "delivered"})
                 return state
             if state.get("status") == "failed" and state.get("billing_status") == "released":
+                annotate(metadata={"operation_mode": "cache", "operation_request_count": 0}, output={"status": "failed"})
                 raise RuntimeError("原任务已失败且预占已释放，已结束查询")
             method = "GET"
         else:
@@ -130,13 +151,17 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
                      "poll_url": f"{base}/images/requests/nerv-idem-{recovery}?response_format=b64_json"}
             write_json(state_file, state)
             method = "POST"
+        annotate(metadata={"operation_mode": "submit" if method == "POST" else "resume"})
         for attempt in range(poll_limit + 1):
+            # Count attempts to submit or query the operation, including a transport timeout.
+            annotate(metadata={"operation_request_count": attempt + 1})
             try:
                 if method == "POST":
                     code, response_headers, raw = _request(http, "POST", base + "/images/generations",
                         headers={**headers, "Idempotency-Key": state["operation"]}, json=body)
                 else:
                     code, response_headers, raw = _request(http, "GET", state["poll_url"], headers=headers)
+                annotate(metadata={"http_status": code})
                 try:
                     result = json.loads(raw)
                 except (ValueError, UnicodeError):
@@ -172,6 +197,7 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
                 write_bytes(target, png)
                 state.update(output_sha256=hashlib.sha256(png).hexdigest(), status="delivered")
                 write_json(state_file, state)
+                annotate(output={"status": "delivered", "png_bytes": len(png)})
                 return state
             except httpx.HTTPError as exc:
                 raise RuntimeError("网络结果不确定，请用相同运行目录查询原操作") from exc

@@ -90,6 +90,21 @@ python -m pipeline review \
 
 本次生成 8 张新回执。断网回放得到相同的 14 个逐图判定。SHA-256 核对覆盖了首轮通过的 9 张成图、14 张云端原图和 14 张首轮回执。
 
+## 使用 Langfuse 追踪运行
+
+在 Langfuse 项目的 API Keys 页面创建一对项目密钥，填入本地 `.env` 的 `LANGFUSE_PUBLIC_KEY` 和 `LANGFUSE_SECRET_KEY`。`LANGFUSE_BASE_URL` 填该项目所在云区或自托管实例的根地址。两把密钥都配置后，原有的 `run`、`review` 命令会自动导出追踪。设置 `LANGFUSE_TRACING_ENABLED=false` 可临时关闭。[配置示例](.env.example)
+
+终端在运行开始时打印 32 位 `Langfuse trace ID`，命令结束时会刷新导出队列。在项目的 Tracing 页面按该 ID 查找，展开 `ozon.run` 或 `ozon.review`。每次执行会获得独立 ID。同一输出目录的 `archive_id` 相同，可以对照中断前后的运行。
+
+| 调试问题 | 在 trace 中查看 |
+| --- | --- |
+| 哪张卡最慢，哪步失败了？ | 每次 `render_card` 有卡片类型和序号，节点的起止时间给出耗时。异常节点显示错误类型，根节点汇总 QA 和视觉复核状态。 |
+| 哪张图触发了重试？ | 展开 `visual_review` 查看每张卡的商品、俄语文案、版式、数字 OCR 和回执判定。`retry_plan` 给出下一步动作，`retry_review` 记录本次运行实际执行的修正。根节点的 `retry_count` 汇总当前成图历次修正的次数。 |
+| 调整提示词后，规划耗时和用量怎样变化？ | 在 `astra.responses` 中按 `call_kind` 对比提取或译文核对，再按 `template_sha256` 区分模板版本。调用记录含模型、图片数、生成参数及服务商返回的输入和输出 token 数。 |
+| 一张图是否重新请求了模型？ | `nervgate.image` 的用途区分成图、来源核验和最终复核，`operation_mode` 标明首次提交、恢复查询或缓存命中。`operation_request_count` 记录本次提交和轮询次数，`http_status` 可用于区分 401 鉴权错误和 429 限流。结果通过链接交付时，`download_http_status` 单独记录下载响应。 |
+
+Trace 仅上传结构化诊断字段。详细观察和修正前后的图片可按 SKU 和卡片类型在本地 `visual-review.json`、`review-retries.json` 中核对。[追踪实现](pipeline/tracing.py) · [LangGraph 节点](pipeline/run.py)
+
 ## 换成自己的 1688 商品
 
 1. 在正常浏览器打开选定的 1688 商品，按站点提示登录或完成验证。按出题方说明加载 Chrome / Edge 采集器，触发采集并导出 JSON。记录商品链接、选品理由、要展示的 SKU ID 或唯一规格名。[采集器与安装说明](https://github.com/ndjefn/-/tree/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/collector)
