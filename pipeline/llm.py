@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import mimetypes
 import os
 from pathlib import Path
@@ -11,6 +12,9 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import load_dotenv
 from openai import APIConnectionError, APIStatusError, OpenAI
+
+from .tracing import annotate, observation
+
 
 MODEL = "gpt-6.2-astra"
 DEFAULT_MAX_TOKENS = 8192
@@ -52,6 +56,8 @@ def chat(
     system: str | None = None,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     temperature: float | None = None,
+    call_kind: str = "chat",
+    instruction_template: str = "",
 ) -> str:
     """Return only the final assistant text of a completed Astra response."""
     content = [{"type": "input_text", "text": prompt}]
@@ -63,15 +69,36 @@ def chat(
     if temperature is not None:
         request["temperature"] = temperature
 
+    template = (system or "") + "\0" + instruction_template
+    metadata = {"call_kind": call_kind if call_kind in ("extract", "text_audit") else "chat",
+                "template_sha256": hashlib.sha256(template.encode("utf-8", errors="surrogatepass")).hexdigest()}
+    parameters = {key: request[key] for key in ("max_output_tokens", "temperature")
+                  if isinstance(request.get(key), (int, float))}
+    with observation("astra.responses", as_type="generation", model=MODEL, metadata=metadata,
+                     model_parameters=parameters, input={"image_count": len(content) - 1}):
+        return _stream(request)
+
+
+def _stream(request):
     try:
         with _client() as client, client.responses.create(**request) as stream:
             for event in stream:
+                if event.type in {"response.completed", "response.incomplete", "response.failed"}:
+                    usage = getattr(event.response, "usage", None)
+                    counts = {}
+                    for field in ("input", "output"):
+                        count = getattr(usage, field + "_tokens", None)
+                        if type(count) is int and count >= 0:
+                            counts[field] = count
+                    if counts:
+                        annotate(usage_details=counts)
                 if event.type == "response.completed":
                     result = event.response
                     if result.model != MODEL:
                         raise RuntimeError(f"请求的推理模型为 {MODEL}，响应标记的型号不同")
                     if result.status != "completed" or not result.output_text.strip():
                         raise RuntimeError(f"{MODEL} 没有返回完整的答复文本")
+                    annotate(output={"text_length": len(result.output_text)})
                     return result.output_text
                 if event.type == "response.incomplete":
                     details = event.response.incomplete_details
@@ -79,6 +106,7 @@ def chat(
                 if event.type in ("response.failed", "error"):
                     raise RuntimeError(f"{MODEL} 推理失败 ({event.type})")
     except APIStatusError as exc:
+        annotate(metadata={"http_status": exc.status_code})
         raise RuntimeError(f"{MODEL} 请求失败，HTTP {exc.status_code}") from None
     except (APIConnectionError, httpx.TransportError):
         raise RuntimeError(f"{MODEL} 推理服务连接中断") from None

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
+from . import tracing
 from .nervgate import generate_image
 from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
 from .product import prepare_product
@@ -338,6 +339,7 @@ def _render_next(state: AgentState, runtime: Runtime[RunContext]):
     index = len(manifest["rendered"])
     card = plan["cards"][index]
     kind = card["kind"]
+    tracing.annotate(metadata={"kind": kind, "card_number": index + 1})
     print(f"[{index + 1}/{len(plan['cards'])}] {kind}", flush=True)
     assets = {a["id"]: a for a in product["assets"]}
     asset = assets.get(card["asset_id"])
@@ -361,6 +363,7 @@ def _quality_check(state: AgentState, runtime: Runtime[RunContext]):
     write_json(root / "qa.json", qa)
     manifest = dict(state["manifest"], qa_status="passed" if qa["passed"] else "failed")
     write_json(root / "manifest.json", manifest)
+    tracing.annotate(output={"qa_status": manifest["qa_status"], "issue_count": len(qa["issues"])})
     if not qa["passed"]:
         raise ValueError(f"Output failed QA: {qa['issues']}")
     return {"manifest": manifest}
@@ -373,6 +376,37 @@ def _after_qa(state: AgentState, runtime: Runtime[RunContext]) -> Literal["visua
     return "finish"
 
 
+def _trace_review(review):
+    """Select only fixed verdicts. Cached receipts can also contain arbitrary provider text."""
+    cards = []
+    for row in review.get("cards", []):
+        if row["kind"] not in CARD_RULES:
+            continue
+        card = {"kind": row["kind"]}
+        for key in ("decision", "model_decision"):
+            if row.get(key) in ("review", "pass"):
+                card[key] = row[key]
+        checks = row.get("checks")
+        if isinstance(checks, dict):
+            card["checks"] = {k: checks[k] for k in ("product", "copy", "layout")
+                              if checks.get(k) in ("pass", "flag", "unsure")}
+        numbers = row.get("number_check")
+        if isinstance(numbers, dict) and numbers.get("status") in ("not_applicable", "review", "pass"):
+            card["number_check"] = {"status": numbers["status"]}
+        if row.get("receipt_issue") in ("ocr_unavailable", "malformed_receipt"):
+            card["receipt_issue"] = row["receipt_issue"]
+        cards.append(card)
+    # retry_plan generates action and automatic locally. Kind and counts can originate in the archive.
+    steps = []
+    for step in review["retry_plan"]:
+        if step["kind"] in CARD_RULES:
+            item = {k: step[k] for k in ("kind", "action", "automatic")}
+            if type(step.get("attempts_used")) is int:
+                item["attempts_used"] = step["attempts_used"]
+            steps.append(item)
+    tracing.annotate(output={"visual_review_status": review["status"], "cards": cards, "retry_plan": steps})
+
+
 def _visual_review(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     manifest = dict(state["manifest"])
@@ -383,6 +417,7 @@ def _visual_review(state: AgentState, runtime: Runtime[RunContext]):
                            receipt_attempts=ordinals)
     attempts = load_attempts(ctx.root)
     review["retry_plan"] = retry_plan(review, rendered, attempts, ctx.review_retries)
+    _trace_review(review)
     record_outcomes(ctx.root, attempts, rendered, review)
     write_json(ctx.root / "visual-review.json", review)
     manifest["visual_review_status"] = review["status"]
@@ -406,12 +441,15 @@ def _retry_review(state: AgentState, runtime: Runtime[RunContext]):
     reports = {report["kind"]: report for report in review["cards"]}
     steps = {step["kind"]: step for step in review["retry_plan"] if step["automatic"]}
     attempts = load_attempts(root)
+    start = len(attempts)
     for item in manifest["rendered"]:
         kind = item["kind"]
         if kind in steps:
             print(f"Retry {kind}: {steps[kind]['action']}", flush=True)
             attempts.append(prepare_attempt(root, cards[kind], item, _local(root, item["path"]),
                                             _local(root, item["reference"]), reports[kind], steps[kind]))
+    tracing.annotate(output={"attempts": [{k: entry[k] for k in ("kind", "action", "attempt")}
+                                          for entry in attempts[start:]]})
     # Publish the journal before any final changes or new provider submissions.
     save_attempts(root, attempts)
     manifest["rendered"] = [restore_attempts(root, cards[i["kind"]], i, _local(root, i["path"]), attempts)
@@ -468,17 +506,21 @@ def _finish(state: AgentState, runtime: Runtime[RunContext]):
     return {"manifest": manifest}
 
 
+def _traced_node(name, function):
+    def node(state: AgentState, runtime: Runtime[RunContext]):
+        with tracing.observation(name):
+            return function(state, runtime)
+    return node
+
+
 def _build_agent():
     graph = StateGraph(AgentState, context_schema=RunContext)
-    graph.add_node("load_product", _load_product)
-    graph.add_node("plan_cards", _plan_cards)
-    graph.add_node("select_photos", _select_photos)
-    graph.add_node("render_card", _render_next)
-    graph.add_node("quality_check", _quality_check)
-    graph.add_node("load_archive", _load_archive)
-    graph.add_node("visual_review", _visual_review)
-    graph.add_node("retry_review", _retry_review)
-    graph.add_node("finish", _finish)
+    for name, function in (
+        ("load_product", _load_product), ("plan_cards", _plan_cards), ("select_photos", _select_photos),
+        ("render_card", _render_next), ("quality_check", _quality_check), ("load_archive", _load_archive),
+        ("visual_review", _visual_review), ("retry_review", _retry_review), ("finish", _finish),
+    ):
+        graph.add_node(name, _traced_node(name, function))
     graph.add_conditional_edges(START, lambda state: state["command"], {"run": "load_product", "review": "load_archive"})
     graph.add_edge("load_product", "plan_cards")
     graph.add_edge("plan_cards", "select_photos")
@@ -499,21 +541,46 @@ def _invoke(state, context):
     return AGENT.invoke(state, context=context, config={"recursion_limit": 25 + 3 * context.review_retries})
 
 
+def _trace_manifest(manifest):
+    sku = manifest.get("sku")
+    identifiers = {"offer_id": manifest.get("offer_id"), "sku_id": sku.get("id") if isinstance(sku, dict) else None}
+    metadata = {key: str(value) for key, value in identifiers.items()
+                if isinstance(value, (str, int)) and re.fullmatch(r"[0-9]{1,32}", str(value))}
+    rendered = manifest.get("rendered", [])
+    counts = [item.get("review_retry_count") for item in rendered if isinstance(item, dict)]
+    output = {"card_count": len(rendered), "retry_count": sum(c for c in counts if type(c) is int and c > 0)}
+    for key, values in (("status", ("running", "complete", "failed")), ("qa_status", ("passed", "failed", "pending")),
+                        ("visual_review_status", ("pending", "review", "pass", "unavailable"))):
+        if manifest.get(key) in values:
+            output[key] = manifest[key]
+    tracing.annotate(metadata=metadata, output=output)
+
+
 def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
     root = directory.resolve()
-    _local(root, "manifest.json")
-    if any(p.is_symlink() for p in root.rglob("*")):
-        raise ValueError("Output directory must not contain symlinks")
-    with locked(root / ".state" / "run.lock"):
-        result = _invoke({"command": "review"}, RunContext(root, request_review=True, review_retries=review_retries))
-        return result["manifest"]
+    with tracing.trace_run("review", root, metadata={"review_retries": review_retries}):
+        _local(root, "manifest.json")
+        if any(p.is_symlink() for p in root.rglob("*")):
+            raise ValueError("Output directory must not contain symlinks")
+        with locked(root / ".state" / "run.lock"):
+            result = _invoke({"command": "review"}, RunContext(root, request_review=True, review_retries=review_retries))
+            _trace_manifest(result["manifest"])
+            return result["manifest"]
 
 
 def execute(args):
+    root = args.out.resolve()
+    with tracing.trace_run("run", root, metadata={"review_retries": args.review_retries,
+                                                 "request_review": args.visual_review}):
+        manifest = _execute(args, root)
+        _trace_manifest(manifest)
+        return manifest
+
+
+def _execute(args, root):
     input_bytes = args.input.read_bytes()
     evidence_bytes = args.evidence.read_bytes() if args.evidence else None
     base, signature = _inputs(args, input_bytes, evidence_bytes)
-    root = args.out.resolve()
     root.mkdir(parents=True, exist_ok=True)
     state = root / ".state"
     identity = state / "input.json"
@@ -550,15 +617,15 @@ def execute(args):
             # The most recently published node may contain cards rendered before the failing node.
             manifest = _read(root / "manifest.json")
             manifest.update(status="failed", error=type(exc).__name__)
+            _trace_manifest(manifest)
             write_json(root / "manifest.json", manifest)
             raise
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.command == "review" or args.analysis == "model" or args.renderer == "nervgate" or args.visual_review:
-        from dotenv import load_dotenv
-        load_dotenv()
+    from dotenv import load_dotenv
+    load_dotenv()
     try:
         if args.command == "review":
             review_archive(args.out, review_retries=args.review_retries)

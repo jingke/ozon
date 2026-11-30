@@ -79,3 +79,89 @@ class AgentGraphTests(unittest.TestCase):
         with patch("pipeline.run.make_plan", side_effect=AssertionError("planned twice")):
             manifest = run.execute(self.args)
         self.assertEqual((len(manifest["rendered"]), manifest["qa_status"]), (6, "passed"))
+
+
+class GraphTraceRecorder:
+    """In-memory exporter for the explicit observations, including their nesting."""
+
+    def __init__(self):
+        from contextvars import ContextVar
+        self.current = ContextVar("current_test_observation")
+        self.events = []
+
+    @contextlib.contextmanager
+    def observation(self, name, **fields):
+        parent = self.current.get(None)
+        event = dict(name=name, parent=parent["name"] if parent else None, **fields)
+        self.events.append(event)
+        token = self.current.set(event)
+        try:
+            yield
+        except Exception as exc:
+            event["error"] = type(exc).__name__
+            raise
+        finally:
+            self.current.reset(token)
+
+    def trace_run(self, command, root, **fields):
+        return self.observation(command, **fields)
+
+    def annotate(self, **fields):
+        self.current.get().update(fields)
+
+
+class GraphObservationTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.out = Path(directory.name) / "run"
+        self.argv = ["run", "--input", str(SAMPLE / "input/collector.json"), "--sku", "5101809700294",
+                     "--evidence", str(SAMPLE / "input/evidence.json"), "--analysis", "evidence",
+                     "--renderer", "local", "--out", str(self.out)]
+        self.recorder = GraphTraceRecorder()
+        self.enterContext(patch.object(run, "tracing", self.recorder, create=True))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.enterContext(patch("pipeline.quality.review_card", side_effect=AssertionError("paid submission")))
+
+    def test_local_generation_and_archive_retry_have_distinct_rooted_traces(self):
+        with patch("dotenv.load_dotenv") as load_env:
+            self.assertEqual(run.main(self.argv), 0)
+        load_env.assert_called_once()
+        events = self.recorder.events
+        self.assertEqual([e["name"] for e in events if e["parent"] == "run"],
+                         ["load_product", "plan_cards", "select_photos", *["render_card"] * 6, "quality_check", "finish"])
+        self.assertEqual(events[0]["metadata"]["sku_id"], "5101809700294")
+        self.assertEqual(events[0]["metadata"]["offer_id"], "739997259706")
+        self.assertEqual(events[0]["output"]["qa_status"], "passed")
+        self.assertEqual(events[0]["output"]["visual_review_status"], "pending")
+        self.assertEqual([e["metadata"]["kind"] for e in events if e["name"] == "render_card"],
+                         ["hero", "detail", "benefit", "function", "dimensions", "scene"])
+        events.clear()
+        private = "private receipt text"
+        row = dict(kind="hero", decision="review", model_decision="review", readable=False,
+                   receipt_issue="malformed_receipt", checks={"copy": "flag", "layout": private, private: "flag"},
+                   number_check={"status": "review", "reason": private}, reasons=[private], fingerprint="abc")
+        final = dict(kind="hero", decision="pass", model_decision="pass", readable=True, checks={"copy": "pass"},
+                     number_check={"status": "pass", "reason": private}, reasons=[private])
+        with patch.object(run, "review_images", side_effect=[
+                dict(status="review", cards=[row]), dict(status="pass", cards=[final])]):
+            run.review_archive(self.out)
+        self.assertEqual([e["name"] for e in events if e["parent"] == "review"],
+                         ["load_archive", "visual_review", "retry_review", "quality_check", "visual_review", "finish"])
+        self.assertEqual(events[0]["output"]["retry_count"], 1)
+        self.assertEqual(events[0]["output"]["visual_review_status"], "pass")
+        outputs = [e["output"] for e in events if e["name"] == "visual_review"]
+        self.assertEqual(outputs[0]["cards"], [dict(kind="hero", decision="review", model_decision="review",
+                                                   checks={"copy": "flag"}, number_check={"status": "review"},
+                                                   receipt_issue="malformed_receipt")])
+        self.assertEqual(outputs[0]["retry_plan"], [dict(kind="hero", action="new_receipt", automatic=True,
+                                                        attempts_used=0)])
+        self.assertEqual(outputs[1]["cards"][0]["decision"], "pass")
+        self.assertNotIn(private, repr(events))
+        self.assertNotIn(str(self.out), repr(events))
+        self.assertNotIn("WPT", repr(events))
+
+    def test_validation_failure_occurs_inside_command_root(self):
+        with self.assertRaises(ValueError):
+            run.review_archive(self.out)
+        self.assertEqual([(e["name"], e.get("error")) for e in self.recorder.events], [("review", "ValueError")])
