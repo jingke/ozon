@@ -157,7 +157,7 @@ def _photo(source, size):
     return ImageOps.contain(image, size, Image.Resampling.LANCZOS), color
 
 
-def render_card(card: dict, image_path: Path, target: Path, *, cloud=False) -> dict:
+def render_card(card: dict, image_path: Path, target: Path, *, cloud=False, review_layout=False) -> dict:
     """Render one 3:4 PNG and report its image bounds and measured glyph bounds in pixels."""
     kind = card.get('kind')
     if kind not in STYLES:
@@ -173,12 +173,15 @@ def render_card(card: dict, image_path: Path, target: Path, *, cloud=False) -> d
     text_width = 510 if measurement else WIDTH - 2 * MARGIN - 4
     runs, text_height = _typography(title, lines, kind, text_width)
     position, paper, ink, secondary, accent = STYLES[kind]
+    if review_layout:
+        position, paper, ink, secondary, accent = 'bottom', '#FFFFFF', '#101820', '#253139', '#101820'
     panel_height = max(325 if measurement else 250, text_height + 100)
     bottom = cloud or position == 'bottom'
     panel_y = HEIGHT - panel_height if bottom else 0
     picture_size = WIDTH, HEIGHT - panel_height
     picture_y = 0 if bottom else panel_height
-    photo, matte = _photo(image_path, picture_size)
+    inset = MARGIN if review_layout else 0
+    photo, matte = _photo(image_path, (picture_size[0] - 2 * inset, picture_size[1] - 2 * inset))
     canvas = Image.new('RGB', (WIDTH, HEIGHT), matte)
     px = (WIDTH - photo.width) // 2
     py = picture_y + (picture_size[1] - photo.height) // 2

@@ -119,3 +119,26 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(any('88 × 63 мм' in row['text'] for row in qa['text_runs']))
         with Image.open(self.target) as result:
             self.assertEqual(result.getpixel(((x0 + x1)//2, y0 + (y1-y0)*1150//1200)), (200, 50, 40))
+
+    def test_review_layout_insets_the_whole_photo_and_preserves_dimension_copy(self):
+        card = dict(self.card, kind='dimensions', title='Размеры', lines=['Размер карты — 88 × 63 мм'])
+        render_card(card, self.source, self.target)
+        original = self.target.read_bytes()
+        qa = render_card(card, self.source, self.target, review_layout=True)
+        corrected = self.target.read_bytes()
+        self.assertNotEqual(original, corrected)
+        x0, y0, x1, y1 = qa['photo_box']
+        self.assertTrue(0 < x0 < x1 < 900 and 0 < y0 < y1 < qa['panel_box'][1])
+        self.assertAlmostEqual((x1-x0)/(y1-y0), 300/180, places=2)
+        self.assertTrue(qa['text_fits'])
+        self.assertEqual(' '.join(r['text'] for r in qa['text_runs']), 'Размеры Размер карты — 88 × 63 мм')
+        self.assertEqual(qa['schematic']['width_label'], '63 мм')
+        self.assertEqual(qa['schematic']['height_label'], '88 мм')
+        with Image.open(self.target) as result:
+            for sx, sy, color in [(36, 31, (236, 0, 0)), (256, 146, (0, 0, 236))]:
+                self.assertEqual(result.getpixel((x0 + (x1-x0)*sx//300, y0 + (y1-y0)*sy//180)), color)
+            for run in qa['text_runs']:
+                darkest, lightest = result.crop(run['box']).convert('L').getextrema()
+                self.assertGreater(lightest - darkest, 180)
+        render_card(card, self.source, self.target, review_layout=True)
+        self.assertEqual(self.target.read_bytes(), corrected)

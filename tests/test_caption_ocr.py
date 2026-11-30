@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from pipeline import quality
 from pipeline.render import render_card
+from pipeline.report_ocr import BlankReviewSlip
 
 
 RUN = Path(__file__).resolve().parents[1] / "samples/wpt-red/run"
@@ -71,10 +72,37 @@ class CaptionOCRTests(unittest.TestCase):
         with patch("pipeline.caption_ocr.read_report", side_effect=OSError("no reader")):
             check = self.inspect("hero")
         self.assertEqual(check["status"], "review")
+        self.assertEqual(check.get("issue"), "ocr_unavailable")
         self.assertFalse(check["regions"][0]["match"])
         self.outputs["hero"]["metrics"]["text_runs"] = []
         with patch("pipeline.caption_ocr.read_report", side_effect=AssertionError("no valid crop")):
             self.assertEqual(self.inspect("hero")["status"], "review")
+
+    def test_successful_reader_with_no_legible_text_marks_numbers_unreadable(self):
+        with patch("pipeline.caption_ocr.read_report", side_effect=BlankReviewSlip("no text")):
+            check = self.inspect("hero")
+        self.assertEqual(check["status"], "review")
+        self.assertEqual(check.get("issue"), "unreadable_numbers")
+        self.assertFalse(check["regions"][0]["match"])
+
+    def test_range_punctuation_preserves_signed_endpoints_units_and_decimals(self):
+        cases = [
+            ("1–3 см", "1-3 см", "pass"),
+            ("1–3 см", "1 - 3 см", "pass"),
+            ("−1,5–−0,5 см", "-1.5--0.5 см", "pass"),
+            ("1–3 см", "1 3 см", "review"),
+            ("1–3 см", "1 -3 см", "review"),
+            ("1–3 см", "3-1 см", "review"),
+            ("1–3 см", "1-3 мм", "review"),
+            ("−1,5–−0,5 см", "1.5--0.5 см", "review"),
+            ("1,5–3 см", "15-3 см", "review"),
+            ("−3 см", "3 см", "review"),
+        ]
+        for expected, observed, status in cases:
+            with self.subTest(expected=expected, observed=observed), patch(
+                    "pipeline.caption_ocr.read_report", return_value=("apple_vision", [observed])):
+                self.cards["hero"] = {"title": "Размеры", "lines": [expected]}
+                self.assertEqual(self.inspect("hero")["status"], status)
 
     def test_installed_reader_checks_actual_wpt_count_dimensions_and_a_changed_final(self):
         try:

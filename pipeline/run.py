@@ -19,6 +19,9 @@ from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_
 from .product import prepare_product
 from .quality import card_heading, check_set, review_images
 from .render import render_card
+from .review_retry import (
+    DEFAULT_RETRIES, load_attempts, prepare_attempt, record_outcomes, restore_attempts, retry_plan, save_attempts,
+)
 from .storage import locked, write_bytes, write_json
 
 
@@ -40,6 +43,9 @@ def parser():
     run.add_argument("--photo-for", action="append", default=[], metavar="KIND[=ASSET_ID]",
                      help="Typeset the planned supplier photo or a verified alternate for this card (repeatable)")
     run.add_argument("--visual-review", action="store_true")
+    for route in (run, review):
+        route.add_argument("--review-retries", type=int, default=DEFAULT_RETRIES, metavar="N",
+                           help="Maximum cumulative corrections per card (default 3, 0 for audit only)")
     return command
 
 
@@ -153,6 +159,11 @@ class RunContext:
     request_review: bool
     supplier_dir: Path | None = None
     reasoning_model: str | None = None
+    review_retries: int = DEFAULT_RETRIES
+
+    def __post_init__(self):
+        if self.review_retries < 0:
+            raise ValueError("--review-retries must be nonnegative")
 
     @property
     def cache_file(self):
@@ -167,6 +178,7 @@ class AgentState(TypedDict, total=False):
     original_plan: dict
     effective_plan: dict
     photo_for: dict
+    review: dict
 
 
 def _load_product(state: AgentState, runtime: Runtime[RunContext]):
@@ -335,6 +347,9 @@ def _render_next(state: AgentState, runtime: Runtime[RunContext]):
     cache = state["cache"]
     rendered = _render(manifest["renderer"], ctx.root, product, card, asset, planned_asset,
                        state["photo_for"], cache, ctx.cache_file)
+    attempts = load_attempts(ctx.root)
+    if attempts:
+        rendered = restore_attempts(ctx.root, card, rendered, _local(ctx.root, rendered["path"]), attempts)
     manifest = dict(manifest, rendered=[*manifest["rendered"], rendered])
     write_json(ctx.root / "manifest.json", manifest)
     return {"manifest": manifest, "cache": cache}
@@ -361,13 +376,48 @@ def _after_qa(state: AgentState, runtime: Runtime[RunContext]) -> Literal["visua
 def _visual_review(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     manifest = dict(state["manifest"])
+    rendered = manifest["rendered"]
+    ordinals = {item["kind"]: item["receipt_attempt"] for item in rendered if item.get("receipt_attempt")}
     review = review_images(state["product"], state["effective_plan"], ctx.root, manifest["rendered"],
-                           cache_path=ctx.root / ".state/visual-reviews.json", request=ctx.request_review)
+                           cache_path=ctx.root / ".state/visual-reviews.json", request=ctx.request_review,
+                           receipt_attempts=ordinals)
+    attempts = load_attempts(ctx.root)
+    review["retry_plan"] = retry_plan(review, rendered, attempts, ctx.review_retries)
+    record_outcomes(ctx.root, attempts, rendered, review)
     write_json(ctx.root / "visual-review.json", review)
     manifest["visual_review_status"] = review["status"]
     manifest.pop("visual_review_reason", None)
     if "reason" in review:
         manifest["visual_review_reason"] = review["reason"]
+    return {"manifest": manifest, "review": review}
+
+
+def _after_review(state: AgentState, runtime: Runtime[RunContext]) -> Literal["retry_review", "finish"]:
+    if (runtime.context.request_review and state["review"]["status"] == "review"
+            and any(step["automatic"] for step in state["review"]["retry_plan"])):
+        return "retry_review"
+    return "finish"
+
+
+def _retry_review(state: AgentState, runtime: Runtime[RunContext]):
+    root = runtime.context.root
+    review, manifest = state["review"], dict(state["manifest"])
+    cards = {card["kind"]: card for card in state["effective_plan"]["cards"]}
+    reports = {report["kind"]: report for report in review["cards"]}
+    steps = {step["kind"]: step for step in review["retry_plan"] if step["automatic"]}
+    attempts = load_attempts(root)
+    for item in manifest["rendered"]:
+        kind = item["kind"]
+        if kind in steps:
+            print(f"Retry {kind}: {steps[kind]['action']}", flush=True)
+            attempts.append(prepare_attempt(root, cards[kind], item, _local(root, item["path"]),
+                                            _local(root, item["reference"]), reports[kind], steps[kind]))
+    # Publish the journal before any final changes or new provider submissions.
+    save_attempts(root, attempts)
+    manifest["rendered"] = [restore_attempts(root, cards[i["kind"]], i, _local(root, i["path"]), attempts)
+                            for i in manifest["rendered"]]
+    manifest["visual_review_status"] = "pending"
+    write_json(root / "manifest.json", manifest)
     return {"manifest": manifest}
 
 
@@ -385,8 +435,11 @@ def _load_archive(state: AgentState, runtime: Runtime[RunContext]):
     if manifest.get("sku") != product["sku"]:
         raise ValueError("Archived SKU differs from the rendered set")
     materials = {a["id"]: a["path"] for a in product["assets"]}
+    cards = {card["kind"]: card for card in plan["cards"]}
+    attempts = load_attempts(root)
+    restored = []
     for item in manifest["rendered"]:
-        _verified(root, item["path"], item["sha256"])
+        final = _local(root, item["path"])
         reference = _local(root, materials[item["asset_id"]])
         if item.get("reference", materials[item["asset_id"]]) != materials[item["asset_id"]]:
             raise ValueError(f"Archived reference differs for {item['kind']}")
@@ -394,6 +447,11 @@ def _load_archive(state: AgentState, runtime: Runtime[RunContext]):
         digest = _sha(reference.read_bytes())
         if not reference.stem.endswith("-" + digest[:16]):
             raise ValueError(f"Archived reference digest differs for {item['kind']}")
+        item = dict(item, reference=materials[item["asset_id"]])
+        restored.append(restore_attempts(root, cards[item["kind"]], item, final, attempts))
+    if restored != manifest["rendered"]:
+        manifest.update(rendered=restored, visual_review_status="pending")
+        write_json(root / "manifest.json", manifest)
     return {"product": product, "effective_plan": plan, "manifest": manifest}
 
 
@@ -403,6 +461,8 @@ def _finish(state: AgentState, runtime: Runtime[RunContext]):
     write_json(root / "manifest.json", manifest)
     print(f"Visual review: {manifest['visual_review_status']} {manifest.get('visual_review_reason', '')}".rstrip(),
           flush=True)
+    for step in state.get("review", {}).get("retry_plan", []):
+        print(f"{step['kind']}: {step['instruction']}", flush=True)
     if state["command"] == "run":
         print(f"Saved {len(manifest['rendered'])} cards and QA to {root}", flush=True)
     return {"manifest": manifest}
@@ -417,6 +477,7 @@ def _build_agent():
     graph.add_node("quality_check", _quality_check)
     graph.add_node("load_archive", _load_archive)
     graph.add_node("visual_review", _visual_review)
+    graph.add_node("retry_review", _retry_review)
     graph.add_node("finish", _finish)
     graph.add_conditional_edges(START, lambda state: state["command"], {"run": "load_product", "review": "load_archive"})
     graph.add_edge("load_product", "plan_cards")
@@ -425,7 +486,8 @@ def _build_agent():
     graph.add_conditional_edges("render_card", _next_card)
     graph.add_conditional_edges("quality_check", _after_qa)
     graph.add_edge("load_archive", "visual_review")
-    graph.add_edge("visual_review", "finish")
+    graph.add_conditional_edges("visual_review", _after_review)
+    graph.add_edge("retry_review", "quality_check")
     graph.add_edge("finish", END)
     return graph.compile(name="ozon_agent")
 
@@ -433,13 +495,17 @@ def _build_agent():
 AGENT = _build_agent()
 
 
-def review_archive(directory):
+def _invoke(state, context):
+    return AGENT.invoke(state, context=context, config={"recursion_limit": 25 + 3 * context.review_retries})
+
+
+def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
     root = directory.resolve()
     _local(root, "manifest.json")
     if any(p.is_symlink() for p in root.rglob("*")):
         raise ValueError("Output directory must not contain symlinks")
     with locked(root / ".state" / "run.lock"):
-        result = AGENT.invoke({"command": "review"}, context=RunContext(root, request_review=True))
+        result = _invoke({"command": "review"}, RunContext(root, request_review=True, review_retries=review_retries))
         return result["manifest"]
 
 
@@ -466,6 +532,8 @@ def execute(args):
             from .llm import MODEL
             reasoning_model = MODEL
             _check_cached_model(root, reasoning_model)
+        context = RunContext(root, request_review=args.visual_review, supplier_dir=base,
+                             reasoning_model=reasoning_model, review_retries=args.review_retries)
         write_json(identity, signature)
         manifest = dict(status="running", input=signature, analysis=args.analysis, renderer=args.renderer,
                         photo_for=sorted(set(args.photo_for)), rendered=[], qa_status="pending",
@@ -476,9 +544,7 @@ def execute(args):
             write_bytes(root / "collector.json", input_bytes)
             if evidence_bytes is not None:
                 write_bytes(root / "evidence.json", evidence_bytes)
-            context = RunContext(root, request_review=args.visual_review, supplier_dir=base,
-                                 reasoning_model=reasoning_model)
-            result = AGENT.invoke({"command": "run", "manifest": manifest}, context=context)
+            result = _invoke({"command": "run", "manifest": manifest}, context)
             return result["manifest"]
         except Exception as exc:
             # The most recently published node may contain cards rendered before the failing node.
@@ -495,7 +561,7 @@ def main(argv=None):
         load_dotenv()
     try:
         if args.command == "review":
-            review_archive(args.out)
+            review_archive(args.out, review_retries=args.review_retries)
         else:
             execute(args)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:

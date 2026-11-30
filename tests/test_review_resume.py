@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import hashlib
 import io
@@ -11,7 +12,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from pipeline import run
+from pipeline import quality, run
 from pipeline.image_review import MODEL, pair_codes, review_endpoint
 
 
@@ -77,18 +78,62 @@ class ReviewResumeTests(unittest.TestCase):
         kind, key = path.stem.split("-", 1)
         return "tesseract", self.slip_lines(key, layout="FLAG" if kind == "detail" else "PASS")
 
+    def test_receipt_attempt_resumes_the_original_operation_and_leaves_peer_receipts_intact(self):
+        manifest, _ = self.execute()
+        args = (self.data("product.json"), self.data("effective-plan.json"), self.out, manifest["rendered"])
+        cache = self.out / ".state/visual-reviews.json"
+        encoded = base64.b64encode((self.root / "base.png").read_bytes()).decode()
+        delivered = (200, {}, json.dumps({"data": [{"b64_json": encoded}]}).encode())
+        def read(path):
+            key = path.stem.split("-", 1)[1]
+            return "tesseract", self.slip_lines(key)
+
+        with patch.dict(os.environ, {"IMAGE_API_KEY": "test", "IMAGE_BASE_URL": "https://test.example/v1"}), \
+                patch("pipeline.image_review.read_report", side_effect=read), \
+                patch("pipeline.nervgate._request", return_value=delivered) as http:
+            original = quality.review_images(*args, cache_path=cache)
+            self.assertEqual(http.call_count, 3)
+            first = original["cards"][0]
+            first_upload = http.call_args_list[0].kwargs["json"]["image"]
+            replay = quality.review_images(*args, cache_path=cache, receipt_attempts={"hero": 0})
+            self.assertEqual(replay, original)
+            self.assertEqual(http.call_count, 3)
+
+            http.side_effect = [(202, {"Retry-After": "90"}, b'{"status":"processing"}'), delivered]
+            opts = {"receipt_attempts": {"hero": 1}, "cache_path": cache}
+            waiting = quality.review_images(*args, **opts)
+            self.assertEqual((waiting["status"], waiting["pending"]), ("unavailable", ["hero"]))
+            retry = http.call_args
+            self.assertEqual(retry.args[1], "POST")
+            self.assertTrue(all(a != b for a, b in zip(first_upload, retry.kwargs["json"]["image"], strict=True)))
+            finished = quality.review_images(*args, **opts)
+            self.assertEqual(finished["status"], "pass")
+            new = finished["cards"][0]
+            self.assertEqual(new["receipt_attempt"], 1)
+            self.assertNotEqual(new["fingerprint"], first["fingerprint"])
+            self.assertNotEqual(pair_codes(new["fingerprint"]), pair_codes(first["fingerprint"]))
+            for card in (first, new):
+                self.assertTrue((self.out / card["report_file"]).is_file())
+                state = self.data(f".state/review-operations/{card['fingerprint']}/state.json")
+                self.assertEqual(state["status"], "delivered")
+            self.assertEqual(state["operation"], retry.kwargs["headers"]["Idempotency-Key"])
+            self.assertEqual(http.call_args.args[1:3], ("GET", state["poll_url"]))
+            self.assertEqual(finished["cards"][1:], original["cards"][1:])
+            self.assertEqual(quality.review_images(*args, **opts, request=False), finished)
+            self.assertEqual(http.call_count, 5)
+
     def test_published_verdict_is_read_from_its_slip_before_local_caching(self):
         with patch("pipeline.quality.review_card", side_effect=self.compare):
             self.execute("--visual-review")
         shutil.rmtree(self.out / ".state")
         with patch("pipeline.quality.review_card", side_effect=AssertionError("paid twice")), \
                 patch("pipeline.image_review.read_report", side_effect=self.local_ocr) as ocr:
-            manifest = run.review_archive(self.out)
+            manifest = run.review_archive(self.out, review_retries=0)
             self.assertEqual(manifest["visual_review_status"], "review")
             self.assertEqual(ocr.call_count, 3)
             detail = next(r for r in self.data("visual-review.json")["cards"] if r["kind"] == "detail")
             self.assertEqual(detail["checks"]["layout"], "flag")
-            run.review_archive(self.out)
+            run.review_archive(self.out, review_retries=0)
             self.assertEqual(ocr.call_count, 3)
 
     def test_delivered_slips_without_review_json_are_recovered_or_held_locally(self):
@@ -123,10 +168,10 @@ class ReviewResumeTests(unittest.TestCase):
         with patch("pipeline.quality.review_card", side_effect=AssertionError("original operation lost")), \
                 patch("pipeline.image_review.read_report", side_effect=self.local_ocr):
             for _ in range(2):
-                run.review_archive(self.out)
+                run.review_archive(self.out, review_retries=0)
                 self.assertEqual(self.data("visual-review.json")["pending"], ["hero"])
             path.write_bytes(pixels)
-            run.review_archive(self.out)
+            run.review_archive(self.out, review_retries=0)
         self.assertEqual(self.data("visual-review.json")["pending"], [])
 
     def test_quota_preserves_qa_and_checkpoints_completed_reviews_then_resumes(self):
@@ -270,7 +315,7 @@ class ReviewResumeTests(unittest.TestCase):
         shutil.rmtree(self.out / ".state")
         with patch("pipeline.quality.review_card", side_effect=AssertionError("duplicate paid submission")), \
                 patch("pipeline.image_review.read_report", side_effect=self.local_ocr) as reader:
-            self.assertEqual(run.main(["review", "--out", str(self.out)]), 0)
+            self.assertEqual(run.main(["review", "--out", str(self.out), "--review-retries", "0"]), 0)
             self.assertEqual(reader.call_count, 3)
         self.assertTrue(self.data("visual-review.json")["cards"][0]["readable"])
 
@@ -290,7 +335,7 @@ class ReviewResumeTests(unittest.TestCase):
         shutil.rmtree(self.out / ".state")
         with patch("pipeline.quality.review_card", side_effect=AssertionError("paid twice")), \
                 patch("pipeline.image_review.read_report", side_effect=self.local_ocr):
-            self.assertEqual(run.main(["review", "--out", str(self.out)]), 0)
+            self.assertEqual(run.main(["review", "--out", str(self.out), "--review-retries", "0"]), 0)
         self.assertEqual(self.data("visual-review.json")["status"], "review")
 
     def test_corrupt_report_with_matching_hash_still_needs_review(self):
@@ -311,3 +356,163 @@ class ReviewResumeTests(unittest.TestCase):
         with patch("pipeline.quality.review_card", side_effect=self.compare) as service:
             self.assertEqual(run.main(["review", "--out", str(self.out)]), 0)
             self.assertEqual(service.call_count, 3)
+
+    def test_archive_repairs_only_changed_product_and_replays_the_accepted_pixels(self):
+        def altered_cloud(prompt, reference, target, state):
+            Image.new("RGB", (100, 120), "blue").save(target)
+            return {"status": "delivered"}
+
+        with patch("pipeline.run.generate_image", altered_cloud):
+            initial, _ = self.execute()
+        before = {i["kind"]: (self.out / i["path"]).read_bytes() for i in initial["rendered"]}
+        originals = {p: p.read_bytes() for p in (self.out / "originals").iterdir()}
+        def inspect(kind, payload, reference, final, **options):
+            item = self.compare(kind, payload, reference, final, **options)
+            if kind == "hero" and final.read_bytes() == before[kind]:
+                item["checks"]["product"] = "flag"
+                item.update(decision="review", reasons=["Blue substitute for red product"])
+            return item
+
+        with patch("pipeline.quality.review_card", side_effect=inspect) as service:
+            finished = run.review_archive(self.out)
+        self.assertEqual(finished["visual_review_status"], "pass")
+        self.assertEqual([c.args[0] for c in service.call_args_list], ["hero", "detail", "function", "hero"])
+        attempt, = self.data("review-retries.json")["attempts"]
+        self.assertEqual((attempt["action"], attempt["result"]["decision"]), ("source_photo", "pass"))
+        self.assertEqual((self.out / attempt["before_image"]).read_bytes(), before["hero"])
+        self.assertEqual(attempt["previous_review"]["checks"]["product"], "flag")
+        for key in ("previous_review", "result"):
+            receipt = self.out / attempt[key]["report_file"]
+            self.assertEqual(hashlib.sha256(receipt.read_bytes()).hexdigest(), attempt[key]["report_sha256"])
+        new_pixels = (self.out / "images/hero.png").read_bytes()
+        self.assertNotEqual(new_pixels, before["hero"])
+        self.assertTrue(all(p.read_bytes() == old for p, old in originals.items()))
+        with patch("pipeline.quality.review_card", side_effect=AssertionError("duplicate submission")):
+            replay, _ = self.execute("--visual-review")
+            self.assertEqual(replay["visual_review_status"], "pass")
+            self.assertEqual((self.out / "images/hero.png").read_bytes(), new_pixels)
+            self.assertEqual(run.review_archive(self.out)["visual_review_status"], "pass")
+        for kind in ("detail", "function"):
+            self.assertEqual((self.out / f"images/{kind}.png").read_bytes(), before[kind])
+
+    def test_new_receipt_survives_unavailable_provider_and_resumes_the_same_attempt(self):
+        from pipeline.image_review import ReviewUnavailable
+        self.execute()
+        original = (self.out / "images/hero.png").read_bytes()
+        hero_keys = []
+        def inspect(kind, *args, **options):
+            if kind == "hero":
+                hero_keys.append(options["fingerprint"])
+                if len(hero_keys) == 2:
+                    raise ReviewUnavailable("provider HTTP 503")
+            slip = self.compare(kind, *args, **options)
+            if kind == "hero" and len(hero_keys) == 1:
+                slip.update(decision="review", checks={}, readable=False, receipt_issue="malformed_receipt",
+                            reasons=["wrong reference code"])
+            return slip
+
+        with patch("pipeline.quality.review_card", side_effect=inspect):
+            first = run.review_archive(self.out)
+            self.assertEqual(first["visual_review_status"], "unavailable")
+            self.assertEqual(self.data("visual-review.json")["retry_plan"][0]["action"], "resume_operation")
+            self.assertEqual(run.review_archive(self.out)["visual_review_status"], "pass")
+        self.assertEqual(len(hero_keys), 3)
+        self.assertNotEqual(hero_keys[0], hero_keys[1])
+        self.assertEqual(hero_keys[1], hero_keys[2])
+        entry, = self.data("review-retries.json")["attempts"]
+        self.assertEqual((entry["action"], entry["result"]["receipt_attempt"]), ("new_receipt", 1))
+        self.assertEqual(entry["before_sha256"], entry["after"]["sha256"])
+        self.assertEqual((self.out / "images/hero.png").read_bytes(), original)
+
+    def test_persistent_layout_failure_stops_with_a_concrete_action_and_no_repeat_charge(self):
+        def flag(kind, *args, **options):
+            item = self.compare(kind, *args, **options)
+            if kind == "detail":
+                item["checks"]["layout"] = "flag"
+                item.update(decision="review", reasons=["Subject obstructed"])
+            return item
+        with patch("pipeline.quality.review_card", side_effect=flag) as service:
+            result, _ = self.execute("--visual-review")
+            self.assertEqual(result["visual_review_status"], "review")
+            self.assertEqual(self.data("visual-review.json")["retry_plan"][0]["action"], "replace_source")
+            self.assertEqual(self.data("review-retries.json")["attempts"][0]["action"], "review_layout")
+            self.assertEqual(service.call_count, 4)
+            run.review_archive(self.out)
+            self.assertEqual(service.call_count, 4)
+
+    def test_old_manifest_without_reference_can_be_corrected_from_its_selected_asset(self):
+        self.execute()
+        manifest = self.data("manifest.json")
+        for item in manifest["rendered"]:
+            item.pop("reference")
+        (self.out / "manifest.json").write_text(json.dumps(manifest))
+        def inspect(kind, *args, **options):
+            slip = self.compare(kind, *args, **options)
+            if kind == "detail" and not (self.out / "review-retries.json").exists():
+                slip.update(decision="review", checks=dict(slip["checks"], product="flag"))
+            return slip
+        with patch("pipeline.quality.review_card", side_effect=inspect):
+            self.assertEqual(run.review_archive(self.out)["visual_review_status"], "pass")
+
+    def test_manual_photo_override_does_not_reset_cumulative_card_retry_limit(self):
+        def flag(kind, *args, **options):
+            slip = self.compare(kind, *args, **options)
+            if kind == "function":
+                slip.update(decision="review", checks=dict(slip["checks"], layout="flag"))
+            return slip
+        with patch("pipeline.quality.review_card", side_effect=flag):
+            manifest, _ = self.execute("--visual-review", "--review-retries", "1")
+            original = next(i["asset_id"] for i in manifest["rendered"] if i["kind"] == "function")
+            other = "base" if original == "alt" else "alt"
+            self.execute("--visual-review", "--review-retries", "1", "--photo-for", "function="+other)
+        self.assertEqual(len(self.data("review-retries.json")["attempts"]), 1)
+        step, = self.data("visual-review.json")["retry_plan"]
+        self.assertFalse(step["automatic"])
+        self.assertEqual(step["attempts_used"], 1)
+
+    def test_journal_records_local_ocr_recovery_on_the_same_receipt(self):
+        def inspect(kind, *args, **options):
+            slip = self.compare(kind, *args, **options)
+            if kind == "hero":
+                if (self.out / "review-retries.json").exists():
+                    slip.update(decision="review", readable=False, checks={}, reader="unavailable",
+                                reasons=["OCR not installed"], receipt_issue="ocr_unavailable")
+                else:
+                    slip.update(decision="review", checks=dict(slip["checks"], layout="flag"))
+            return slip
+        with patch("pipeline.quality.review_card", side_effect=inspect):
+            first, _ = self.execute("--visual-review")
+        self.assertEqual(first["visual_review_status"], "review")
+        step, = self.data("visual-review.json")["retry_plan"]
+        self.assertEqual((step["action"], step["automatic"]), ("restore_ocr", False))
+        with patch("pipeline.quality.review_card", side_effect=AssertionError("duplicate submission")), \
+                patch("pipeline.image_review.read_report",
+                      side_effect=lambda p: ("tesseract", self.slip_lines(p.stem.split("-", 1)[1]))):
+            self.assertEqual(run.review_archive(self.out)["visual_review_status"], "pass")
+        entry, = self.data("review-retries.json")["attempts"]
+        self.assertEqual(entry["result"]["decision"], "pass")
+        self.assertEqual(entry["previous_results"][0]["receipt_issue"], "ocr_unavailable")
+        self.assertEqual(entry["previous_results"][0]["report_sha256"], entry["result"]["report_sha256"])
+
+    def test_interrupted_archive_publication_recovers_prepared_correction_before_reviewing(self):
+        self.execute()
+        prior = self.data("manifest.json")
+        def inspect(kind, *args, **options):
+            slip = self.compare(kind, *args, **options)
+            if kind == "hero" and not (self.out / "review-retries.json").exists():
+                slip.update(decision="review", checks=dict(slip["checks"], layout="flag"))
+            return slip
+        write = run.write_json
+        def interrupt(path, data):
+            if path.name == "manifest.json" and data.get("visual_review_status") == "pending":
+                raise OSError("interrupted manifest rename")
+            write(path, data)
+
+        with patch("pipeline.quality.review_card", side_effect=inspect), patch("pipeline.run.write_json", interrupt):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                run.review_archive(self.out)
+        self.assertEqual(self.data("manifest.json"), prior)
+        with patch("pipeline.quality.review_card", side_effect=inspect) as service:
+            self.assertEqual(run.review_archive(self.out)["visual_review_status"], "pass")
+            self.assertEqual([c.args[0] for c in service.call_args_list], ["hero"])
+        self.assertEqual(len(self.data("review-retries.json")["attempts"]), 1)

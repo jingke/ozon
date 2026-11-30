@@ -53,12 +53,42 @@ python -m pipeline run \
 已经生成的套图可直接从其输出目录复核。新增回执只需 `IMAGE_API_KEY`，`IMAGE_BASE_URL` 默认指向 NervGate。命令读取归档中的商品、规划、原始参考和最终 PNG，校验图片摘要，并复用匹配的 `visual-evidence/` 回执和 `visual-review.json`。保留同一输出目录及 `.state/` 可继续未交付的原操作。[完成归档示例](samples/wpt-red/run)
 
 ```bash
-python -m pipeline review --out samples/wpt-red/run
+python -m pipeline review --out samples/wpt-red/run --review-retries 0
 ```
 
 本地 OCR 可使用 Tesseract，安装英文 `eng` 和俄文 `rus` 语言包。核对包含中文的来源抄录或 SKU 标签时加装简体中文 `chi_sim`。macOS 可使用 Swift 调用系统 Vision，未安装命令行工具时可执行 `xcode-select --install`。已归档回执可在本地读回，俄语成图数字检查也在本地执行。[本地 OCR](pipeline/report_ocr.py)
 
 Flare 收到分别标记编号的参考图和成图，输出含两个编号、主体、文案和版式判定的 PNG 回执。本地 OCR 从成图像素独立读取数字与单位，尺寸图分别核对正文、横轴宽度和纵轴高度。读不到或发现数字不一致时保留 `review`，服务未交付的状态及待处理图写入 `visual-review.json`。真实把正文 `88` 改成 `98` 的对照中，Flare 回执仍给文案 `PASS`，本地 OCR 读回了 `98`。[质检记录](samples/wpt-red/REVIEW.md) · [成图数字测试](tests/test_caption_ocr.py)
+
+### 自动修正与重试
+
+`review` 和 `run --visual-review` 默认每张图最多自动修正 3 次。用 `--review-retries N` 设置每张图的累计上限，重启后已用次数继续计入。例如，某张图已修正两次，默认还可修正一次。`--review-retries 0` 只复核当前成图。复核缺少有效回执时仍可能调用付费服务。
+
+| 复核发现 | 自动处理 |
+| --- | --- |
+| 云端画面的商品与参考图不符 | `source_photo` 使用已核对的对应商品照片重新排版。 |
+| 当前版式、文字区域或数字需要修正 | `review_layout` 重新安排照片和文字，为商品主体留出边距，再核对生成的 PNG。 |
+| 已交付的回执无法用于判定 | `new_receipt` 为当前成图请求新回执。服务尚未交付时，保留 `.state/`，再次执行相同命令即可按原操作编号继续领取。 |
+
+复核使用当前 PNG 的像素和对应参考图。含数字的文案还要通过本机 OCR，缺少可用读数时保留待复核状态。本轮修正方案见 `visual-review.json` 的 `retry_plan`，逐图历史见 `review-retries.json`。被替换的 PNG 在 `review-history/` 留存，后续重试不会覆盖，可与 `images/` 中的当前版本对照。达到上限后可在 `visual-review.json` 查看仍待处理的图和原因。
+
+例如，已有以下登山鞋拍摄归档时，可在项目根目录直接复核并修正。中断后重跑同一命令。
+
+```bash
+python -m pipeline review \
+  --out outputs/shoot/1075969495096-6293980771313-selected-photos \
+  --review-retries 3
+```
+
+`samples/shoot` 的 1688 采集文件包含三款鞋。首轮共 14 张成图，其中 5 张待复核。
+
+| 鞋款 | 首轮通过 | 最终通过 | 处理记录 |
+| --- | --- | --- | --- |
+| 蓝色休闲鞋，42 码 | 1/5 | 5/5 | 4 张改用已核验的原始照片，恢复鞋身标记和成双展示。细节图与卖点图随后调整了版式，卖点图还重取了一次格式错误的回执。 |
+| 卡其色劳保鞋，42 码 | 3/3 | 3/3 | 复用已有成图和回执。 |
+| 黑色徒步鞋，43 码 | 5/6 | 6/6 | 尺寸图重新取得两个编号均匹配的回执。Apple Vision 从原成图读出鞋跟高度 `1-3 см`，与核准文案 `1–3 см` 一致。 |
+
+本次生成 8 张新回执。断网回放得到相同的 14 个逐图判定。SHA-256 核对覆盖了首轮通过的 9 张成图、14 张云端原图和 14 张首轮回执。
 
 ## 换成自己的 1688 商品
 
@@ -76,6 +106,7 @@ Flare 收到分别标记编号的参考图和成图，输出含两个编号、�
 | 每张云端图如何提交、领取与恢复 | [NervGate 调用](pipeline/nervgate.py) | `originals/`、运行目录中的私有状态 |
 | 商品主体、俄语和尺寸如何排版 | [图片渲染](pipeline/render.py) | `images/` 下的最终 PNG |
 | 如何核对成图主体、文案、版式和尺寸数值 | [质检](pipeline/quality.py) · [成图核验回执](pipeline/image_review.py) · [成图数字 OCR](pipeline/caption_ocr.py) | `qa.json`、`visual-review.json`、`visual-evidence/` |
+| 一张待复核的图如何修正、取回回执并恢复进度 | [重试判定与逐图历史](pipeline/review_retry.py) · [LangGraph 节点](pipeline/run.py) | `visual-review.json` 的 `retry_plan`、`review-retries.json`、`review-history/` |
 | 从命令行如何贯通这些步骤 | [LangGraph 运行流程](pipeline/run.py) · [命令入口](pipeline/__main__.py) | `manifest.json` |
 
 `run` 和 `review` 共用一个 LangGraph。生成分支逐张排版后执行 QA，归档分支校验已有成图后直接复核。同一输出目录中的缓存与云端操作收据支持跨进程恢复。[流程图与恢复机制](docs/superpowers/plans/2026-11-29-tech-001.md#langgraph-流程)

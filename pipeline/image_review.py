@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .nervgate import DEFAULT_BASE, generate_image
-from .report_ocr import read_report
+from .report_ocr import BlankReviewSlip, read_report
 
 
 MODEL = "GPT-Image-2.5-Flare"
@@ -123,16 +123,23 @@ def read_card(kind, root, fingerprint):
     target = root / relative
     reader = "unavailable"
     checks = {}
-    readable = False
+    issue = None
     try:
         reader, lines = read_report(target)
         checks, reasons = parse_slip(lines, *pair_codes(fingerprint))
-        readable = True
+    except BlankReviewSlip:
+        issue = "malformed_receipt"
+        reasons = ["本地 OCR 已运行，复核图中没有可辨认的文字。"]
     except OSError:
+        issue = "ocr_unavailable"
         reasons = ["本地 OCR 未能读取复核图，请安装 Tesseract 英文语言包或使用 macOS Vision。"]
     except ValueError as exc:
+        issue = "malformed_receipt"
         reasons = ["请对照原始复核图核查：" + str(exc)]
-    return {"kind": kind, "model": MODEL, "checks": checks, "reasons": reasons,
-            "decision": "pass" if readable and all(v == "pass" for v in checks.values()) else "review",
-            "readable": readable, "reader": reader, "report_file": relative,
-            "report_sha256": hashlib.sha256(target.read_bytes()).hexdigest()}
+    result = {"kind": kind, "model": MODEL, "checks": checks, "reasons": reasons,
+              "decision": "pass" if issue is None and all(v == "pass" for v in checks.values()) else "review",
+              "readable": issue is None, "reader": reader, "report_file": relative,
+              "report_sha256": hashlib.sha256(target.read_bytes()).hexdigest()}
+    if issue:
+        result["receipt_issue"] = issue
+    return result

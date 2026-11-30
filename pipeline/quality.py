@@ -277,7 +277,8 @@ def _published_reviews(root):
     return {}
 
 
-def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *, cache_path=None, request=True) -> dict:
+def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *,
+                  cache_path=None, request=True, receipt_attempts: dict[str, int] | None = None) -> dict:
     """Checkpoint each successful comparison. Cache validity binds both images, SKU, plan and copy."""
     verdict = check_set(product, plan, root, rendered)
     if not verdict["passed"]:
@@ -295,6 +296,7 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
     if cache_path is not None and cache:
         write_json(cache_path, cache)
     namespace = {"model": MODEL, "protocol": PROTOCOL, "endpoint": review_endpoint()}
+    receipt_attempts = receipt_attempts or {}
     tasks = []
     for card in plan["cards"]:
         kind = card["kind"]
@@ -303,6 +305,11 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
         payload = {"sku": product["sku"], "card": card, "facts": [facts[i] for i in card["fact_ids"]]}
         hashes = {**namespace, "reference": hashlib.sha256(reference.read_bytes()).hexdigest(),
                   "final": hashlib.sha256(final.read_bytes()).hexdigest(), "payload": payload}
+        attempt = receipt_attempts.get(kind, 0)
+        if type(attempt) is not int or attempt < 0:
+            raise ValueError(f"Invalid receipt attempt for {kind}")
+        if attempt:
+            hashes["receipt_attempt"] = attempt  # Attempt zero must retain its archived fingerprint.
         key = hashlib.sha256(json.dumps(hashes, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
         tasks.append((kind, key, payload, reference, final))
 
@@ -350,7 +357,10 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
             slip = accepted[key]
             numbers = check_numbers(payload["card"], final, outputs[kind].get("metrics", {}))
             decision = "review" if numbers["status"] == "review" else slip["decision"]
-            reviews.append(dict(slip, model_decision=slip["decision"], number_check=numbers, decision=decision))
+            row = dict(slip, model_decision=slip["decision"], number_check=numbers, decision=decision)
+            if receipt_attempts.get(kind):
+                row["receipt_attempt"] = receipt_attempts[kind]
+            reviews.append(row)
     pending = [kind for kind, key, *_ in tasks if key not in accepted]
     status = "pending" if pending else "review" if any(r["decision"] == "review" for r in reviews) else "pass"
     result = dict(method="image_report", model=MODEL, protocol=PROTOCOL, status=status, cards=reviews, pending=pending)
