@@ -51,7 +51,19 @@ class ImageReviewTest(unittest.TestCase):
         self.assertEqual(calls[0][1],"GPT-Image-2.5-Flare")
         self.assertIn("Размер 45 см",calls[0][0])
         self.assertEqual((r["decision"],r["readable"]),("review",False))
+        self.assertEqual(r.get("receipt_issue"), "malformed_receipt")
         self.assertTrue((self.root/r["report_file"]).is_file())
+
+    def test_blank_receipt_is_distinct_from_unavailable_local_ocr(self):
+        from pipeline.report_ocr import BlankReviewSlip
+        key = "1" * 64
+        report = self.root / "visual-evidence" / f"hero-{key}.png"
+        report.parent.mkdir()
+        Image.new("RGB", (200, 200), "white").save(report)
+        for error, issue in [(BlankReviewSlip(), "malformed_receipt"), (OSError(), "ocr_unavailable")]:
+            with self.subTest(issue=issue), patch("pipeline.image_review.read_report", side_effect=error):
+                row = self.api.read_card("hero", self.root, key)
+                self.assertEqual((row.get("receipt_issue"), row["readable"], row["decision"]), (issue, False, "review"))
 
     def test_printed_reference_and_final_identifiers_are_never_in_the_written_prompt(self):
         fingerprint="1"*64

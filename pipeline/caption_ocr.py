@@ -9,7 +9,13 @@ from PIL import Image
 
 from .planning import NUMBER, SPEC_UNITS
 from .render import _card_measurement
-from .report_ocr import read_report
+from .report_ocr import BlankReviewSlip, read_report
+
+
+_SIGNED_NUMBER = rf"[+−-]?{NUMBER.pattern}"
+# A hyphen following whitespace and attached to a digit can be its unary sign.
+_RANGE_SEPARATOR = r"(?:\s*[–—]\s*|-\s*|\s+-\s+)"
+_NUMERIC_CLAIM = re.compile(rf"({_SIGNED_NUMBER})(?:{_RANGE_SEPARATOR}({_SIGNED_NUMBER}))?")
 
 
 def _numeric_claims(text):
@@ -20,8 +26,9 @@ def _numeric_claims(text):
     text = re.sub(r"(?<![a-zа-я])[мm]{2}(?![a-zа-я])", "мм", text)
     text = re.sub(r"(?<![a-zа-я])[сc][мm](?![a-zа-я])", "см", text)
     result = []
-    for match in re.finditer(rf"[+−-]?{NUMBER.pattern}", text):
-        value = match[0].replace(",", ".").replace("−", "-")
+    for match in _NUMERIC_CLAIM.finditer(text):
+        value = "–".join(endpoint for endpoint in match.groups() if endpoint)
+        value = value.replace(",", ".").replace("−", "-")
         tail = text[match.end():].lstrip()
         if re.match(r"[xх×]\s*\d", tail):
             value += "×"
@@ -80,7 +87,14 @@ def check_numbers(card, final, metrics):
                 entry = dict(region=name, box=list(box), expected=_numeric_claims(expected),
                              reader="unavailable", observed=[], match=False)
                 report["regions"].append(entry)
-                reader, lines = read_report(path, languages=("ru", "en"))
+                try:
+                    reader, lines = read_report(path, languages=("ru", "en"))
+                except BlankReviewSlip:
+                    report.update(issue="unreadable_numbers", reason="本地 OCR 在该区域未识别到可读文字。")
+                    return report
+                except OSError:
+                    report.update(issue="ocr_unavailable", reason="本地 OCR 不可用，请核对俄语和英语语言包。")
+                    return report
                 entry.update(reader=reader, observed=lines, match=entry["expected"] == _numeric_claims(" ".join(lines)))
     except ValueError as exc:
         report["reason"] = str(exc)
