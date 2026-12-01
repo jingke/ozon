@@ -19,7 +19,7 @@ flowchart TD
     quality_check -->|请求复核或已有复核记录| visual_review
     quality_check -->|仅生成且无复核记录| finish
     load_archive --> visual_review
-    visual_review -->|已请求复核且有可执行的自动修正| retry_review
+    visual_review -->|已请求复核、整套为 review 且有自动修正| retry_review
     retry_review --> quality_check
     visual_review -->|本轮结束| finish
     finish --> END([END])
@@ -40,7 +40,7 @@ flowchart TD
 | 决定做哪些图、写哪些卖点 | `make_plan` 按 `CARD_RULES` 依次考虑主图 `hero`、细节 `detail`、卖点 `benefit`、用途 `function`、尺寸 `dimensions`、场景 `scene`。规则检查原句、数值、单位、测量对象和适用照片，剔除冲突事实。主图缺商品身份或对应照片时停止，其他图缺证据时记入 `plan.json` 的 `omissions`。采纳的事实写入 `facts.json`。 | [卡片规则](../pipeline/planning.py#L16) · [规划实现](../pipeline/planning.py#L520) · [规划测试](../tests/test_planning.py) |
 | 选用参考照片与定稿文案 | `--photo-for KIND[=ASSET_ID]` 指定某张卡使用供应商原图排版，替代照片须符合图型和事实绑定。`plan.json` 保留初始规划，`effective-plan.json` 记录实际选图，`copy.json` 记录每张图的俄语标题、正文和 `fact_ids`。 | [选图校验](../pipeline/run.py#L246) · [定稿写入](../pipeline/run.py#L317) · [换图测试](../tests/test_review_resume.py#L204) |
 | 生成画面与排版 | 默认 `--renderer nervgate` 按卡片角色和参考图请求云端原图，`IMAGE_MODEL` 可配置，默认 `GPT-Image-2.5-Flare`。`--renderer local` 直接使用选中的照片。两种路径都由 Pillow 的 `render_card` 排俄语文字，输出 `900 × 1200` 的 PNG，并记录照片边界和文字框。`originals/` 保存原图，`images/` 保存最终成图。 | [渲染方式选择](../pipeline/run.py#L276) · [生图适配器](../pipeline/nervgate.py#L112) · [本地排版](../pipeline/render.py#L160) · [排版测试](../tests/test_render.py) |
-| 确定性 QA | `check_set` 解码最终文件，验证非空白、3∶4 比例、整套尺寸一致、文字排版指标和已记录的摘要，再核对每张卡的素材、俄语文案、事实和来源。失败项写入 `qa.json` 的 `issues`。归档复核也会在比较图片前重新执行这项检查。 | [套图 QA](../pipeline/quality.py#L162) · [归档复查入口](../pipeline/quality.py#L280) · [QA 测试](../tests/test_quality.py) |
+| 确定性 QA | `check_set` 解码最终文件，验证非空白、3∶4 比例、整套尺寸一致、文字排版指标和已记录的摘要，再核对素材、俄语文案、事实和来源。生成或自动修正后的 `quality_check` 将问题写入 `qa.json` 的 `issues`。独立 `review` 在比较图片前也会做这项检查，初检失败时终端报告首个问题，此时目录里的 `qa.json` 仍是上次记录。 | [套图 QA](../pipeline/quality.py#L162) · [归档复查入口](../pipeline/quality.py#L280) · [QA 测试](../tests/test_quality.py) |
 | 复核成图与可见数值 | `review_card` 给参考图与成图各加六位编号，Flare 返回 PNG 回执。本地 OCR 读回两个编号及商品、文案、版式三项判定。`check_numbers` 从成图像素独立读取数字与单位，有尺寸示意图时另读横轴和纵轴。即使模型判为 `pass`，数字不符仍会得到 `review`。原始回执在 `visual-evidence/`，逐图结论在 `visual-review.json`。 | [成图回执](../pipeline/image_review.py#L94) · [像素数字核对](../pipeline/caption_ocr.py#L72) · [回执测试](../tests/test_image_review.py) · [数字 OCR 测试](../tests/test_caption_ocr.py) |
 
 ### 提示词在哪里
@@ -56,7 +56,7 @@ flowchart TD
 
 交付时同时看 `manifest.json` 的三个字段。`status=complete` 表示本次图流程走到 `finish`，`qa_status=passed` 表示确定性检查通过。整套视觉复核通过看 `visual_review_status=pass`。`pending` 表示尚未复核或仍有图等待结果，`review` 表示有图需处理，`unavailable` 表示本轮获取或验证回执时遇到错误。后两种状态的逐图原因与下一步在 `visual-review.json`。[复核结果汇总](../pipeline/quality.py#L280) · [运行清单写入](../pipeline/run.py#L500)
 
-`review` 和 `run --visual-review` 会为待处理卡片生成 `retry_plan`，仅执行其中 `automatic=true` 的条目。修正后重新走 QA 和视觉复核。默认每张卡累计最多修正 3 次，`--review-retries N` 可调整上限，`0` 表示只审当前图。首次取回缺失的复核回执仍可能调用图像服务。[重试决策](../pipeline/review_retry.py#L34) · [图中的修正循环](../pipeline/run.py#L434)
+`review` 和 `run --visual-review` 会为待处理卡片生成 `retry_plan`。当整套状态为 `review` 且计划含 `automatic=true` 的条目时，Agent 执行这些修正，再走 QA 和视觉复核。如果后续卡片领取回执失败使整套变为 `unavailable`，本轮会保存先前判定并结束。恢复原操作后可继续处理。默认每张卡累计最多修正 3 次，`--review-retries N` 可调整上限，`0` 表示只审当前图。首次取回缺失的复核回执仍可能调用图像服务。[重试决策](../pipeline/review_retry.py#L34) · [图中的修正循环](../pipeline/run.py#L434)
 
 | 复核发现 | Agent 的下一步 |
 | --- | --- |
