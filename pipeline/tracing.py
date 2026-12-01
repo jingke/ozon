@@ -15,8 +15,12 @@ def _warn(stage, error):
     print(f"Langfuse {stage}: {type(error).__name__}", file=sys.stderr)
 
 
+def tracing_disabled():
+    return os.getenv("LANGFUSE_TRACING_ENABLED", "true").strip().lower() in {"false", "0", "off", "no"}
+
+
 def _client():
-    if os.getenv("LANGFUSE_TRACING_ENABLED", "true").strip().lower() in {"false", "0", "off", "no"}:
+    if tracing_disabled():
         return None
     if not (os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")):
         return None

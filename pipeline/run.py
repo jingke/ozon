@@ -15,6 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from . import tracing
+from .langfuse_startup import startup_tracing
 from .nervgate import generate_image
 from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
 from .product import prepare_product
@@ -47,6 +48,9 @@ def parser():
     for route in (run, review):
         route.add_argument("--review-retries", type=int, default=DEFAULT_RETRIES, metavar="N",
                            help="Maximum cumulative corrections per card (default 3, 0 for audit only)")
+    for route in (command, run, review):
+        route.add_argument("--trace", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS,
+                           help="Enable or disable Langfuse tracing for this command")
     return command
 
 
@@ -627,10 +631,11 @@ def main(argv=None):
     from dotenv import load_dotenv
     load_dotenv()
     try:
-        if args.command == "review":
-            review_archive(args.out, review_retries=args.review_retries)
-        else:
-            execute(args)
+        with startup_tracing(getattr(args, "trace", None)):
+            if args.command == "review":
+                review_archive(args.out, review_retries=args.review_retries)
+            else:
+                execute(args)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:
         print(f"Run failed: {exc}", file=sys.stderr)
         return 1

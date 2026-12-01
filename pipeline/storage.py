@@ -1,10 +1,12 @@
 """Atomic artifact writes and process locks for resumable runs."""
 
 from contextlib import contextmanager
+import errno
 import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -29,7 +31,8 @@ def write_json(path: Path, data) -> None:
 
 
 @contextmanager
-def locked(path: Path):
+def locked(path: Path, *, wait=False):
+    """Take an exclusive file lock. Windows callers may opt to wait for its owner."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:
         if os.name == "nt":
@@ -38,7 +41,14 @@ def locked(path: Path):
                 handle.write(b"0")
                 handle.flush()
             handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            while True:
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if not wait or exc.errno not in (errno.EACCES, errno.EAGAIN):
+                        raise
+                    time.sleep(0.2)
             try:
                 yield
             finally:

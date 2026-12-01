@@ -92,7 +92,17 @@ python -m pipeline review \
 
 ## 使用 Langfuse 追踪运行
 
-在 Langfuse 项目的 API Keys 页面创建一对项目密钥，填入本地 `.env` 的 `LANGFUSE_PUBLIC_KEY` 和 `LANGFUSE_SECRET_KEY`。`LANGFUSE_BASE_URL` 填该项目所在云区或自托管实例的根地址。两把密钥都配置后，原有的 `run`、`review` 命令会自动导出追踪。设置 `LANGFUSE_TRACING_ENABLED=false` 可临时关闭。[配置示例](.env.example)
+给 `run` 或 `review` 加 `--trace` 就能开启追踪。首次在本机运行需要 Docker 和 Compose v2 或更高版本。以下命令使用仓库附带的商品照片、双语证据和本地渲染，适合验证服务连接。
+
+```bash
+python -m pipeline run --trace --input samples/wpt-red/input/collector.json \
+  --sku 5101809700294 --evidence samples/wpt-red/input/evidence.json \
+  --analysis evidence --renderer local --out outputs/wpt-trace
+```
+
+首次使用本地模式时，Agent 会在 `~/.local/share/ozon-langfuse/` 准备服务，等待就绪后开始商品任务。默认面板地址为 `http://127.0.0.1:3000`。首次创建的面板登录邮箱和密码保存在该目录 `.env` 的 `LANGFUSE_INIT_USER_EMAIL`、`LANGFUSE_INIT_USER_PASSWORD` 中。后续运行复用现有服务、项目密钥和历史数据。使用已有 Compose 安装时，可用 `LANGFUSE_COMPOSE_DIR` 指定目录、用 `LANGFUSE_BASE_URL` 指定服务根地址。macOS 上选中的 Colima 环境已停止时，Agent 会尝试启动该环境。[本地 Compose 配置](deploy/langfuse/compose.yaml)
+
+`--no-trace` 可对单次命令关闭追踪。要设置默认值，在项目 `.env` 填写 `LANGFUSE_TRACING_ENABLED=true` 或 `false`，命令行开关优先。接入云端项目时填写对应区域的 `LANGFUSE_BASE_URL`、`LANGFUSE_PUBLIC_KEY` 和 `LANGFUSE_SECRET_KEY`；已配置的远程项目由 SDK 直接连接。首次本地使用可将这三项留空。[配置示例](.env.example)
 
 终端在运行开始时打印 32 位 `Langfuse trace ID`，命令结束时会刷新导出队列。在项目的 Tracing 页面按该 ID 查找，展开 `ozon.run` 或 `ozon.review`。每次执行会获得独立 ID。同一输出目录的 `archive_id` 相同，可以对照中断前后的运行。
 
