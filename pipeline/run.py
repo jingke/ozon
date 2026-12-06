@@ -51,6 +51,10 @@ def parser():
     for route in (command, run, review):
         route.add_argument("--trace", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS,
                            help="Enable or disable Langfuse tracing for this command")
+        route.add_argument("--timing", type=Path, default=argparse.SUPPRESS,
+                           help="Write local timing JSONL to this path (independent of Langfuse)")
+        route.add_argument("--timing-metadata", type=Path, default=argparse.SUPPRESS,
+                           help="JSON object containing non-sensitive experiment metadata")
     return command
 
 
@@ -190,6 +194,7 @@ def _load_product(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     root = ctx.root
     cache = _read(ctx.cache_file) if ctx.cache_file.is_file() else {}
+    tracing.annotate(metadata={"cache_status": "hit" if "product" in cache else "miss"})
     if "product" in cache:
         product = _read(_verified(root, "product.json", cache["product"]))
         for asset in product["assets"]:
@@ -215,11 +220,13 @@ def _plan_cards(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     root, cache, product = ctx.root, dict(state["cache"]), state["product"]
     mode = state["manifest"]["analysis"]
+    tracing.annotate(metadata={"cache_status": "hit" if "plan" in cache else "miss"})
     plan = None
     if "plan" in cache:
         plan = _read(_verified(root, "plan.json", cache["plan"]))
         issues = source_evidence_issues(product, plan, root)
         if issues:
+            tracing.timing_annotate(metadata={"cache_status": "miss"})
             operations = root / ".state" / "operations"
             if cache.get("cloud_originals") or any(operations.glob("*/state.json")):
                 raise ValueError(f"Cached plan has unverified Image 2.5 source evidence and existing cloud "
@@ -279,6 +286,8 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
     cloud = renderer == "nervgate" and kind not in photo_for
     raw_name = f"originals/{kind}.png"
     cached = cache.setdefault("cloud_originals", {}).get(kind)
+    cache_status = ("hit" if cached else "miss") if cloud else "not_applicable"
+    tracing.annotate(metadata={"cache_status": cache_status, "kind": kind, "card_kind": kind})
     operation = root / ".state" / "operations" / kind
     if cached:
         try:
@@ -560,9 +569,21 @@ def _trace_manifest(manifest):
     tracing.annotate(metadata=metadata, output=output)
 
 
-def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
+def _timing_options(args):
+    path = getattr(args, "timing", None)
+    metadata_path = getattr(args, "timing_metadata", None)
+    metadata = None
+    if metadata_path is not None:
+        metadata = _read(metadata_path)
+        if not isinstance(metadata, dict):
+            raise ValueError("Timing metadata must be a JSON object")
+    return {"timing_path": path, "timing_metadata": metadata}
+
+
+def review_archive(directory, *, review_retries=DEFAULT_RETRIES, timing_path=None, timing_metadata=None):
     root = directory.resolve()
-    with tracing.trace_run("review", root, metadata={"review_retries": review_retries}):
+    with tracing.trace_run("review", root, metadata={"review_retries": review_retries},
+                           timing_path=timing_path, timing_metadata=timing_metadata):
         _local(root, "manifest.json")
         if any(p.is_symlink() for p in root.rglob("*")):
             raise ValueError("Output directory must not contain symlinks")
@@ -575,7 +596,7 @@ def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
 def execute(args):
     root = args.out.resolve()
     with tracing.trace_run("run", root, metadata={"review_retries": args.review_retries,
-                                                 "request_review": args.visual_review}):
+                                                 "request_review": args.visual_review}, **_timing_options(args)):
         manifest = _execute(args, root)
         _trace_manifest(manifest)
         return manifest
@@ -633,7 +654,7 @@ def main(argv=None):
     try:
         with startup_tracing(getattr(args, "trace", None)):
             if args.command == "review":
-                review_archive(args.out, review_retries=args.review_retries)
+                review_archive(args.out, review_retries=args.review_retries, **_timing_options(args))
             else:
                 execute(args)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:

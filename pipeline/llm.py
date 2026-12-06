@@ -13,7 +13,7 @@ import httpx
 from dotenv import load_dotenv
 from openai import APIConnectionError, APIStatusError, OpenAI
 
-from .tracing import annotate, observation
+from .tracing import annotate, observation, timing_span
 
 
 MODEL = "gpt-6.2-astra"
@@ -39,6 +39,7 @@ def _client() -> OpenAI:
     return OpenAI(base_url=base, api_key=key, timeout=180.0, max_retries=1)
 
 
+@timing_span("astra.prepare_image")
 def _image_part(image: str | Path) -> dict:
     url = str(image)
     if not url.startswith(("https://", "http://")):

@@ -11,6 +11,7 @@ from PIL import Image, UnidentifiedImageError
 from .caption_ocr import check_numbers
 from .image_review import MODEL, PROTOCOL, ReviewUnavailable, read_card, review_card, review_endpoint
 from .storage import write_json
+from .tracing import timing_annotate, timing_span
 from .planning import CARD_RULES, PACKAGE, _measurements, _numbers, _units, legal_asset_roles, ocr_sku_match, source_clause, source_evidence_issues
 
 
@@ -159,6 +160,7 @@ def _check_card(card, facts, sources, assets, root, plan, report):
         report("russian_copy", "Planned text must contain Russian and be free of untranslated Chinese or replacement glyphs")
 
 
+@timing_span("qa.check_set")
 def check_set(product: dict, plan: dict, root: Path, rendered: list[dict]) -> dict:
     """Return the deterministic verdict; visual_review holds unresolved human questions."""
     root = Path(root).resolve()
@@ -316,41 +318,44 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
     error = None
     accepted = {}
     for kind, key, payload, reference, final in tasks:
-        item = cache.get(key)
-        if (isinstance(item, dict) and item.get("fingerprint") == key
-                and _valid_report(item, root, kind, key)):
-            accepted[key] = item
-            if item["readable"]:
+        with timing_span("review.cache", card_kind=kind, operation_key=f"final_review:{key}",
+                         cache_status="miss"):
+            item = cache.get(key)
+            if (isinstance(item, dict) and item.get("fingerprint") == key
+                    and _valid_report(item, root, kind, key)):
+                accepted[key] = item
+                if item["readable"]:
+                    timing_annotate(metadata={"cache_status": "hit"})
+                    continue
+            relative = f"visual-evidence/{kind}-{key}.png"
+            state_path = root / ".state" / "review-operations" / key / "state.json"
+            from_archive = (isinstance(item, dict) and "decision" not in item
+                            and item.get("model") == MODEL and item.get("kind") == kind
+                            and item.get("report_file") == relative
+                            and _valid_slip(root, relative, item.get("report_sha256")))
+            operation = _read_metadata(state_path)
+            delivered = (operation.get("model") == MODEL and operation.get("base") == namespace["endpoint"]
+                         and operation.get("status") == "delivered"
+                         and _valid_slip(root, relative, operation.get("output_sha256")))
+            try:
+                if from_archive or delivered or (key in accepted and request):
+                    item = read_card(kind, root, key)
+                elif not request or error:
+                    continue
+                elif not state_path.is_file() and ((root / relative).exists() or item):
+                    raise ReviewUnavailable(f"{kind} 的原复核操作或图单摘要无法核实，请核对原图单")
+                else:
+                    item = review_card(kind, payload, reference, final, root=root, fingerprint=key)
+                if not _valid_report(item, root, kind, key):
+                    raise ValueError(f"Invalid Image 2.5 review for {kind}")
+            except (ReviewUnavailable, ValueError) as exc:
+                if cache_path is None:
+                    raise
+                error = str(exc) if isinstance(exc, ReviewUnavailable) else f"invalid image review for {kind}"
                 continue
-        relative = f"visual-evidence/{kind}-{key}.png"
-        state_path = root / ".state" / "review-operations" / key / "state.json"
-        from_archive = (isinstance(item, dict) and "decision" not in item
-                        and item.get("model") == MODEL and item.get("kind") == kind
-                        and item.get("report_file") == relative
-                        and _valid_slip(root, relative, item.get("report_sha256")))
-        operation = _read_metadata(state_path)
-        delivered = (operation.get("model") == MODEL and operation.get("base") == namespace["endpoint"]
-                     and operation.get("status") == "delivered"
-                     and _valid_slip(root, relative, operation.get("output_sha256")))
-        try:
-            if from_archive or delivered or (key in accepted and request):
-                item = read_card(kind, root, key)
-            elif not request or error:
-                continue
-            elif not state_path.is_file() and ((root / relative).exists() or item):
-                raise ReviewUnavailable(f"{kind} 的原复核操作或图单摘要无法核实，请核对原图单")
-            else:
-                item = review_card(kind, payload, reference, final, root=root, fingerprint=key)
-            if not _valid_report(item, root, kind, key):
-                raise ValueError(f"Invalid Image 2.5 review for {kind}")
-        except (ReviewUnavailable, ValueError) as exc:
-            if cache_path is None:
-                raise
-            error = str(exc) if isinstance(exc, ReviewUnavailable) else f"invalid image review for {kind}"
-            continue
-        accepted[key] = cache[key] = dict(item, fingerprint=key)
-        if cache_path is not None:
-            write_json(cache_path, cache)
+            accepted[key] = cache[key] = dict(item, fingerprint=key)
+            if cache_path is not None:
+                write_json(cache_path, cache)
     reviews = []
     for kind, key, payload, _, final in tasks:
         if key in accepted:

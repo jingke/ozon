@@ -115,6 +115,70 @@ python -m pipeline run --trace --input samples/wpt-red/input/collector.json \
 
 Trace 仅上传结构化诊断字段。详细观察和修正前后的图片可按 SKU 和卡片类型在本地 `visual-review.json`、`review-retries.json` 中核对。[追踪实现](pipeline/tracing.py) · [LangGraph 节点](pipeline/run.py)
 
+## 本地性能基线
+
+`run` 和 `review` 可用 `--timing` 将结构化计时写入 JSONL，不需要启动 Langfuse；`--no-trace` 只关闭 Langfuse，不会关闭本地计时。计时文件应放在商品输出目录之外，避免新输出目录的所有权检查拒绝运行。
+
+```bash
+python -m pipeline run \
+  --input samples/wpt-red/input/collector.json \
+  --sku 5101809700294 --evidence samples/wpt-red/input/evidence.json \
+  --analysis evidence --renderer local --out outputs/wpt-perf \
+  --no-trace --timing outputs/perf/wpt-first.jsonl
+```
+
+同一输出目录重跑时使用另一个计时文件，即可对比 product、plan 和云端原图的 `cache_status`。每条记录包含 `run_id`、`archive_id`、`span_id`、`parent_span_id`、UTC 开始时间、耗时和固定诊断属性；`ozon.run`／`ozon.review` 是本次调用的根 span。文件采用追加写，多次运行共享一个文件时按 `run_id` 区分。
+
+可用 `--timing-metadata` 传入非敏感实验元数据 JSON，例如 `{"sample_id":"wpt-local","cache_state":"cold"}`。允许字段包括样例、A/B 变体、缓存快照和代码版本；提示词、URL、密钥、图片内容和异常文本不会写入计时文件，异常只记录类型。计时写入失败只产生告警，不改变业务结果。
+
+### 交错 A/B 测量
+
+`scripts/perf_ab.py` 用独立子进程串行执行 ABBA 区块，避免两个变体互相争抢 provider 额度。仓库附带的 [本地场景](samples/perf-ab-local.json) 使用相同的本地渲染命令验证工具链，不产生云端请求，也不代表两种实现存在性能差异：
+
+```bash
+.venv/bin/python scripts/perf_ab.py run \
+  --scenario samples/perf-ab-local.json --output outputs/perf-ab-smoke
+.venv/bin/python scripts/perf_ab.py summarize --input outputs/perf-ab-smoke
+```
+
+实际比较时，让 `a.cwd`、`b.cwd` 分别指向基线和候选工作副本，并固定模型、依赖、输入和缓存快照。`pilot` 与 `repetitions` 均表示 ABBA 区块数；正式汇总只统计 repetitions，pilot 单独报告。`raw.json` 保存每次命令、commit/dirty、返回码、总墙钟和计时路径，`summary.json` 报告 P50／P95、失败数及计时中的请求和错误聚合。
+
+场景中的 `{output}`、`{timing}` 会替换为每轮独立路径；可选 `snapshot` 在每轮运行前恢复目录。冷运行含 `nervgate`／`review` 或场景显式 `paid=true` 时，必须额外指定 `--allow-paid`。关键词检查只是保守防线，不能证明命令免费；任何可能产生新云端 operation 的场景都应显式标记 `paid=true`。工具不会删除 operation、切换分支或自动重试付费请求。
+
+### 快照与缓存命中审计
+
+`scripts/cache_audit.py` 是完全离线的清单与协议校验工具，不启动 pipeline、不访问网络。`freeze` 为快照中的全部普通文件和目录生成确定性 SHA-256 清单，空文件和空目录也会记录；符号链接和特殊文件会被拒绝。清单输出必须位于快照之外：
+
+```bash
+.venv/bin/python scripts/cache_audit.py freeze \
+  --root path/to/snapshot --output path/to/snapshot-manifest.json
+.venv/bin/python scripts/cache_audit.py verify \
+  --root path/to/restored-snapshot --manifest path/to/snapshot-manifest.json
+```
+
+`verify` 比较缺失、额外、类型变化、大小和摘要差异。内容不一致退出 1，路径、schema 或 I/O 输入错误退出 2。相同内容的不同副本不记录绝对路径、mtime 或权限，因此可得到相同清单摘要。
+
+`audit` 从 `perf_ab.py` 的 `raw.json` 和每轮原始 timing JSONL 严格提取实际命中向量，不从 P50、HTTP 为 0 或文件是否存在反推缓存状态。仓库附带的 [本地预期向量](samples/cache-audit-expected-local.json) 可审计上述无付费 ABBA 冒烟：
+
+```bash
+.venv/bin/python scripts/cache_audit.py audit \
+  --raw outputs/perf-ab-smoke/raw.json \
+  --expected samples/cache-audit-expected-local.json \
+  --output outputs/perf-ab-smoke/cache-audit.json
+```
+
+预期文件的 `variants.a`／`variants.b` 分别声明 `product`、`plan`、`cloud_originals` 和 `final_reviews`；卡片映射可用 `*` 设置默认值，再用具体卡片覆盖。状态含义如下：
+
+| 状态 | 含义 |
+| --- | --- |
+| `hit` | 对应高层结果缓存命中。最终复核仅指有效且可读的回执直接复用。 |
+| `miss` | 对应高层结果缓存未命中。归档回执或已交付 operation 的本地重读仍为 miss，即使本次没有 HTTP。 |
+| `not_applicable` | 该路径不适用于本轮，例如本地排版卡的云端原图、未请求视觉复核时的 final review。 |
+
+预期 hit／miss 但没有观察、出现未声明卡片、状态冲突、坏 JSONL、缺失根 span 或共享歧义 timing 都会使协议审计失败。报告的 `ok` 只表示缓存证据完整且符合预期，`healthy` 另表示子进程成功且没有错误 span；性能样本必须同时检查二者。
+
+当前 `audit` 是**事后校验**：它能证明当前磁盘上的快照和 timing 与清单、预期一致，但不能追溯证明历史每轮启动前快照未被替换。真实 pilot 前仍须逐轮执行 `verify`；将清单验证、恢复后验证和 timing 摘要绑定到 `perf_ab.py` 启动前流程是独立的后续集成工作。
+
 ## 换成自己的 1688 商品
 
 1. 在正常浏览器打开选定的 1688 商品，按站点提示登录或完成验证。按出题方说明加载 Chrome / Edge 采集器，触发采集并导出 JSON。记录商品链接、选品理由、要展示的 SKU ID 或唯一规格名。[采集器与安装说明](https://github.com/ndjefn/-/tree/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/collector)

@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .nervgate import DEFAULT_BASE, generate_image
 from .report_ocr import BlankReviewSlip, read_report
+from .tracing import timing_span
 
 
 MODEL = "GPT-Image-2.5-Flare"
@@ -91,6 +92,7 @@ def parse_slip(lines, reference_code, final_code):
     return checks, ["Reference: " + values["LEFT"], "Final: " + values["RIGHT"]]
 
 
+@timing_span("review.card")
 def review_card(kind, payload, reference, final, *, root, fingerprint):
     review_endpoint()
     if not re.fullmatch(r"[a-z]+", kind) or not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
@@ -117,6 +119,7 @@ def review_card(kind, payload, reference, final, *, root, fingerprint):
     return read_card(kind, root, fingerprint)
 
 
+@timing_span("review.read_card")
 def read_card(kind, root, fingerprint):
     """Re-read an integrity-checked artifact without submitting a new request."""
     relative = f"visual-evidence/{kind}-{fingerprint}.png"

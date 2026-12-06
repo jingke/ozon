@@ -17,7 +17,7 @@ import httpx
 from PIL import Image, ImageOps
 
 from .storage import locked, write_bytes, write_json
-from .tracing import annotate, observation
+from .tracing import annotate, observation, timing_annotate, timing_span
 
 
 DEFAULT_BASE = "https://www.nervgate.com/v1"
@@ -25,6 +25,7 @@ DEFAULT_MODEL = "GPT-Image-2.5-Flare"
 MAX_RESPONSE = 72 * 1024 * 1024
 
 
+@timing_span("nervgate.reference_encode")
 def _reference(path: Path) -> str:
     with Image.open(path) as original:
         photo = ImageOps.exif_transpose(original).convert("RGB")
@@ -34,13 +35,16 @@ def _reference(path: Path) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+@timing_span("nervgate.http")
 def _request(client, method, url, **kwargs):
+    timing_annotate(metadata={"http_method": method})
     with client.stream(method, url, follow_redirects=False, **kwargs) as resp:
         raw = bytearray()
         for part in resp.iter_bytes():
             if len(raw) + len(part) > MAX_RESPONSE:
                 raise RuntimeError("响应超过大小上限，请核对原操作")
             raw.extend(part)
+        timing_annotate(metadata={"http_status": resp.status_code})
         return resp.status_code, resp.headers, bytes(raw)
 
 
@@ -59,6 +63,7 @@ def _poll_url(base, headers, body, fallback):
     return fallback
 
 
+@timing_span("nervgate.result_download_convert")
 def _result_png(client, item):
     if not isinstance(item, dict):
         raise RuntimeError("领取结果格式错误")
@@ -101,6 +106,9 @@ def _operation_metadata(state_dir: Path, target: Path) -> dict:
     purpose = {"operations": "render", "review-operations": "final_review",
                "source-review-operations": "source_verification"}.get(folder, "image")
     metadata = {"purpose": purpose}
+    if (state_dir.name in {"hero", "detail", "benefit", "function", "dimensions", "scene"}
+            or re.fullmatch(r"[a-f0-9]{64}", state_dir.name)):
+        metadata["operation_key"] = f"{purpose}:{state_dir.name}"
     if purpose in {"render", "final_review"}:
         # Only fixed card labels may leave the process. Both paths can contain private identifiers.
         kind = state_dir.name if purpose == "render" else target.name.partition("-")[0]
@@ -185,7 +193,9 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
                     retry = response_headers.get("Retry-After") or "10"
                     if retry.isdecimal() and int(retry) > 60:
                         raise RuntimeError(f"图片仍在生成，请在 {retry} 秒后恢复原操作")
-                    time.sleep(int(retry) if retry.isdecimal() else 10)
+                    delay = int(retry) if retry.isdecimal() else 10
+                    with timing_span("nervgate.poll_wait", retry_after=delay):
+                        time.sleep(delay)
                     method = "GET"
                     continue
                 items = result.get("data")

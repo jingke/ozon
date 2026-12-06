@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from pipeline import quality, run
+from pipeline import quality, run, tracing
 from pipeline.image_review import MODEL, pair_codes, review_endpoint
 
 
@@ -64,7 +64,7 @@ class ReviewResumeTests(unittest.TestCase):
         lines = self.slip_lines(fingerprint)
         ImageDraw.Draw(slip).multiline_text((22, 20), "\n".join(lines), fill="black", font_size=24, spacing=12)
         slip.save(report)
-        return dict(kind=kind, decision="pass", reasons=["主体相符"], model="GPT-Image-2.5-Flare",
+        return dict(kind=kind, decision="pass", reasons=["主体相符"], model=MODEL,
                     checks={"product": "pass", "copy": "pass", "layout": "pass"}, readable=True,
                     reader="tesseract", report_file=report.relative_to(root).as_posix(),
                     report_sha256=hashlib.sha256(report.read_bytes()).hexdigest())
@@ -77,6 +77,34 @@ class ReviewResumeTests(unittest.TestCase):
     def local_ocr(self, path):
         kind, key = path.stem.split("-", 1)
         return "tesseract", self.slip_lines(key, layout="FLAG" if kind == "detail" else "PASS")
+
+    def test_review_cache_timing_distinguishes_direct_hits_from_archive_rereads(self):
+        with patch("pipeline.quality.review_card", side_effect=self.compare):
+            manifest, _ = self.execute("--visual-review")
+        args = (self.data("product.json"), self.data("effective-plan.json"), self.out, manifest["rendered"])
+        cache = self.out / ".state/visual-reviews.json"
+
+        def statuses(path):
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            reviews = [row for row in rows if row["name"] == "review.cache"]
+            self.assertEqual(len(reviews), 3)
+            return {row["attributes"]["card_kind"]: row["attributes"]["cache_status"]
+                    for row in reviews}
+
+        first = self.root / "review-hit.jsonl"
+        with patch.dict(os.environ, {"LANGFUSE_TRACING_ENABLED": "false"}), \
+                tracing.trace_run("review", self.out, timing_path=first):
+            quality.review_images(*args, cache_path=cache)
+        self.assertEqual(statuses(first), {"hero": "hit", "detail": "hit", "function": "hit"})
+
+        cache.unlink()
+        second = self.root / "review-reread.jsonl"
+        with patch.dict(os.environ, {"LANGFUSE_TRACING_ENABLED": "false"}), \
+                patch("pipeline.quality.review_card", side_effect=AssertionError("paid twice")), \
+                patch("pipeline.image_review.read_report", side_effect=self.local_ocr), \
+                tracing.trace_run("review", self.out, timing_path=second):
+            quality.review_images(*args, cache_path=cache)
+        self.assertEqual(statuses(second), {"hero": "miss", "detail": "miss", "function": "miss"})
 
     def test_receipt_attempt_resumes_the_original_operation_and_leaves_peer_receipts_intact(self):
         manifest, _ = self.execute()
