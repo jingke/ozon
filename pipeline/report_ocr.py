@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from .tracing import timing_span
+
 
 LANGUAGES = {"en": ("eng", "en-US"), "zh-Hans": ("chi_sim", "zh-Hans"), "ru": ("rus", "ru-RU")}
 
@@ -22,6 +24,12 @@ def _run_reader(command, env):
     ).stdout
 
 
+def _timed_reader(reader, command, env):
+    with timing_span("ocr.reader", reader=reader):
+        return _run_reader(command, env)
+
+
+@timing_span("ocr.read_report")
 def read_report(path: Path, *, languages: tuple[str, ...] = ("en",)) -> tuple[str, list[str]]:
     """Return the local reader's name and its nonblank lines in reading order."""
     path = path.resolve()
@@ -55,10 +63,10 @@ def read_report(path: Path, *, languages: tuple[str, ...] = ("en",)) -> tuple[st
     for reader, command in readers:
         try:
             if reader == "tesseract" and len(tesseract_packs) > 1:
-                available = _run_reader([tesseract, "--list-langs"], env).splitlines()
+                available = _timed_reader("tesseract_list_languages", [tesseract, "--list-langs"], env).splitlines()
                 if not set(tesseract_packs).issubset(available):
                     continue
-            output = _run_reader(command, env)
+            output = _timed_reader(reader, command, env)
         except (OSError, subprocess.SubprocessError, UnicodeError):
             continue
         ran = True
