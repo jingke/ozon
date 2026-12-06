@@ -42,6 +42,8 @@ class CaptionOCRTests(unittest.TestCase):
         with patch.dict(os.environ, {"IMAGE_BASE_URL": "https://www.nervgate.com/v1",
                               "IMAGE_MODEL": "GPT-Image-2.5-Flare"}), \
                 patch("pipeline.quality.review_card", side_effect=service), \
+                patch("pipeline.quality.read_card",
+                      side_effect=lambda kind, root, key: dict(raw[kind], readable=True)), \
                 patch("pipeline.caption_ocr.read_report", side_effect=[
                     ("apple_vision", ["55 карт"]), ("apple_vision", ["98 × 63 мм"]),
                     ("apple_vision", ["63 мM"]), ("apple_vision", ["88 MM"])]) as ocr:
