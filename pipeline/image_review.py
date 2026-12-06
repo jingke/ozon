@@ -29,6 +29,9 @@ class ReviewUnavailable(RuntimeError):
 
 def review_model() -> str:
     """The configured review model for the active backend; code holds no model names."""
+    if backend() == "cloudflare":
+        from .cloudflare import verify_model
+        return verify_model()
     if backend() == "vision":
         from .llm import model_name
         return model_name()
@@ -39,6 +42,9 @@ def review_model() -> str:
 
 
 def review_protocol() -> str:
+    if backend() == "cloudflare":
+        from .cloudflare import CARD_PROTOCOL
+        return CARD_PROTOCOL
     if backend() == "vision":
         from .vision_review import CARD_PROTOCOL
         return CARD_PROTOCOL
@@ -46,10 +52,15 @@ def review_protocol() -> str:
 
 
 def review_method() -> str:
+    if backend() == "cloudflare":
+        return "cloudflare_repair"
     return "vision_verdict" if backend() == "vision" else "image_report"
 
 
 def review_endpoint() -> str:
+    if backend() == "cloudflare":
+        from .cloudflare import _base
+        return _base()
     if backend() == "vision":
         from .llm import _address
         return _address()[0]
@@ -119,6 +130,9 @@ def parse_slip(lines, reference_code, final_code):
 
 @timing_span("review.card")
 def review_card(kind, payload, reference, final, *, root, fingerprint):
+    if backend() == "cloudflare":
+        from .cloudflare import review_card as repair_review
+        return repair_review(kind, payload, reference, final, root=root, fingerprint=fingerprint)
     if backend() == "vision":
         from .vision_review import review_card_vision
         return review_card_vision(kind, payload, reference, final, root=root, fingerprint=fingerprint)
@@ -150,6 +164,9 @@ def review_card(kind, payload, reference, final, *, root, fingerprint):
 @timing_span("review.read_card")
 def read_card(kind, root, fingerprint):
     """Re-read an integrity-checked artifact without submitting a new request."""
+    if backend() == "cloudflare":
+        from .cloudflare import read_verdict
+        return read_verdict(kind, root, fingerprint)
     if backend() == "vision":
         from .vision_review import read_verdict
         return read_verdict(kind, root, fingerprint)

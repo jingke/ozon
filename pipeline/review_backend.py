@@ -1,9 +1,9 @@
-"""Select how visual reviews are produced: image-model audit slips or a vision LLM."""
+"""Select visual reviews: image-model audit slips, a vision LLM, or FLUX.2 repair passes."""
 
 import os
 
 
-BACKENDS = ("image", "vision")
+BACKENDS = ("image", "vision", "cloudflare")
 
 
 def backend() -> str:

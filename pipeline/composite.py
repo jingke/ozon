@@ -73,16 +73,19 @@ def _backdrop_prompt(kind):
 @timing_span("composite.generate")
 def generate(kind: str, reference: Path, target: Path, state_dir: Path) -> dict:
     """Write a composited PNG: generated backdrop + real product cutout + soft shadow."""
-    model = os.environ.get("COMPOSITE_BG_MODEL", "").strip()
-    if not model:
-        raise CompositeUnavailable("请配置 COMPOSITE_BG_MODEL 以启用背景合成")
-    from . import pollinations
+    from .imagegen import generate_image as render_image
 
     with Image.open(reference) as photo:
         product, mask = _matte(photo)
     with TemporaryDirectory() as tmp:
         backdrop_path = Path(tmp) / "backdrop.png"
-        pollinations.generate_image(_backdrop_prompt(kind), None, backdrop_path, state_dir, model=model)
+        blank = Path(tmp) / "blank.png"
+        Image.new("RGB", (1024, 1024), "white").save(blank)
+        model = os.environ.get("COMPOSITE_BG_MODEL", "").strip() or None
+        try:
+            render_image(_backdrop_prompt(kind), blank, backdrop_path, state_dir, model=model)
+        except (RuntimeError, ValueError, OSError) as exc:
+            raise CompositeUnavailable(f"背景生成失败：{exc}") from None
         with Image.open(backdrop_path) as raw:
             backdrop = raw.convert("RGB")
     # The anonymous tier watermarks the lower-right corner; the caption panel covers the bottom anyway.

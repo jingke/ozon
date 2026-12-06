@@ -134,7 +134,7 @@ class CompositeTests(unittest.TestCase):
         from pipeline.composite import generate
         reference = self.photo()
         target = self.root / "original.png"
-        with patch("pipeline.pollinations.generate_image", side_effect=self.backdrop):
+        with patch("pipeline.imagegen.generate_image", side_effect=self.backdrop):
             state = generate("hero", reference, target, self.root / "state")
         self.assertEqual(state["model"], "composite")
         with Image.open(target) as image:
@@ -156,10 +156,10 @@ class CompositeTests(unittest.TestCase):
         with self.assertRaises(CompositeUnavailable):
             generate("hero", reference, self.root / "original.png", self.root / "state")
 
-    def test_missing_backdrop_model_is_a_clear_composite_failure(self):
+    def test_missing_image_provider_model_is_a_clear_composite_failure(self):
         from pipeline.composite import CompositeUnavailable, generate
-        with patch.dict(os.environ, {"COMPOSITE_BG_MODEL": ""}):
-            with self.assertRaisesRegex(CompositeUnavailable, "COMPOSITE_BG_MODEL"):
+        with patch.dict(os.environ, {"IMAGE_MODEL": "", "IMAGE_API_KEY": "unit-test-secret"}):
+            with self.assertRaisesRegex(CompositeUnavailable, "背景生成失败"):
                 generate("hero", self.photo(), self.root / "original.png", self.root / "state")
 
 

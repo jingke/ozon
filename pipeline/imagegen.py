@@ -3,7 +3,7 @@
 import os
 
 
-PROVIDERS = ("nervgate", "modelscope", "pollinations")
+PROVIDERS = ("nervgate", "modelscope", "pollinations", "cloudflare")
 
 
 def provider() -> str:
@@ -19,6 +19,8 @@ def base_url() -> str:
         from .modelscope import DEFAULT_BASE
     elif provider() == "pollinations":
         from .pollinations import DEFAULT_BASE
+    elif provider() == "cloudflare":
+        from .cloudflare import DEFAULT_BASE
     else:
         from .nervgate import DEFAULT_BASE
     return (os.environ.get("IMAGE_BASE_URL") or DEFAULT_BASE).rstrip("/")
@@ -30,12 +32,17 @@ def has_key() -> bool:
         return bool(os.environ.get("MODELSCOPE_API_KEY") or os.environ.get("IMAGE_API_KEY"))
     if provider() == "pollinations":
         return True
+    if provider() == "cloudflare":
+        return bool(os.environ.get("CF_ACCOUNT_ID") and os.environ.get("CF_API_TOKEN"))
     return bool(os.environ.get("IMAGE_API_KEY"))
 
 
 def generate_image(prompt, reference, target, state_dir, **kwargs):
     """Dispatch to the configured provider without importing the others."""
     name = provider()
+    if name == "cloudflare":
+        from .cloudflare import generate_image as impl
+        return impl(prompt, reference, target, state_dir, **kwargs)
     if name == "modelscope":
         from .modelscope import generate_image as impl
     elif name == "pollinations":

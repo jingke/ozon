@@ -1,6 +1,7 @@
 """Run one collector export through evidence-based planning, rendering and review."""
 from __future__ import annotations
 
+import os
 import argparse
 import hashlib
 import json
@@ -341,6 +342,9 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
         if not cached:
             raw_name = f"originals/{kind}-source{supplier_reference.suffix}"
             write_bytes(root / raw_name, supplier_reference.read_bytes())
+    if cloud and image_provider() == "cloudflare" and (os.environ.get("CF_REPAIR") or "1").strip() != "0":
+        from .cloudflare import repair_generated
+        source = repair_generated(source, root=root, kind=kind)
     if localize_source:
         source = localize_image(source, root=root, kind=kind, stage="rendered",
                                 labels=[card["title"], *card["lines"]])
