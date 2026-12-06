@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "extractor": "ozon-timing-v1",
+  "variants": {
+    "a": {
+      "product": "miss",
+      "plan": "miss",
+      "cloud_originals": {
+        "*": "not_applicable"
+      },
+      "final_reviews": {
+        "*": "not_applicable"
+      }
+    },
+    "b": {
+      "product": "miss",
+      "plan": "miss",
+      "cloud_originals": {
+        "*": "not_applicable"
+      },
+      "final_reviews": {
+        "*": "not_applicable"
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "sample_id": "wpt-local",
+  "cache_state": "cold",
+  "cache_snapshot_id": null,
+  "pilot": 0,
+  "repetitions": 1,
+  "order": "ABBA",
+  "paid": false,
+  "a": {
+    "cwd": "..",
+    "argv": [
+      ".venv/bin/python",
+      "-m",
+      "pipeline",
+      "run",
+      "--input",
+      "samples/wpt-red/input/collector.json",
+      "--sku",
+      "5101809700294",
+      "--evidence",
+      "samples/wpt-red/input/evidence.json",
+      "--analysis",
+      "evidence",
+      "--renderer",
+      "local",
+      "--out",
+      "{output}",
+      "--no-trace",
+      "--timing",
+      "{timing}"
+    ]
+  },
+  "b": {
+    "cwd": "..",
+    "argv": [
+      ".venv/bin/python",
+      "-m",
+      "pipeline",
+      "run",
+      "--input",
+      "samples/wpt-red/input/collector.json",
+      "--sku",
+      "5101809700294",
+      "--evidence",
+      "samples/wpt-red/input/evidence.json",
+      "--analysis",
+      "evidence",
+      "--renderer",
+      "local",
+      "--out",
+      "{output}",
+      "--no-trace",
+      "--timing",
+      "{timing}"
+    ]
+  }
+}

@@ -16,7 +16,7 @@ from langgraph.runtime import Runtime
 
 from . import tracing
 from .langfuse_startup import startup_tracing
-from .nervgate import generate_image
+from .imagegen import generate_image, provider as image_provider
 from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
 from .product import prepare_product
 from .quality import card_heading, check_set, review_images
@@ -51,6 +51,10 @@ def parser():
     for route in (command, run, review):
         route.add_argument("--trace", action=argparse.BooleanOptionalAction, default=argparse.SUPPRESS,
                            help="Enable or disable Langfuse tracing for this command")
+        route.add_argument("--timing", type=Path, default=argparse.SUPPRESS,
+                           help="Write local timing JSONL to this path (independent of Langfuse)")
+        route.add_argument("--timing-metadata", type=Path, default=argparse.SUPPRESS,
+                           help="JSON object containing non-sensitive experiment metadata")
     return command
 
 
@@ -106,26 +110,38 @@ def _inputs(args, input_bytes, evidence_bytes):
 
 
 ROLE_PROMPTS = {
-    "hero": "Show the entire selected product, with a clear silhouette in a quiet studio.",
-    "detail": "Use the close-up and crop shown in the reference; reveal that exact visible surface or detail.",
-    "benefit": "Show the visually supported feature clearly using the supplied product and the same physical configuration.",
-    "function": "Present the supported use exactly as pictured; do not invent a mechanism, performance effect or extra hands.",
-    "dimensions": "Show the measured object straight on, without perspective exaggeration, arrows or scales.",
-    "scene": "Retain the authentic use environment, scale, objects and action visible in the source photo.",
+    "hero": "Show the entire selected product in a quiet studio, filling most of the frame with a clear silhouette and soft even light.",
+    "detail": "Use the close-up and crop shown in the reference; fill the frame with that exact visible surface or detail so its texture is unmistakable.",
+    "benefit": "Stage one concrete product photograph that makes the stated benefit directly visible (for example the texture, the contents or the size in a hand), never an abstract or empty backdrop.",
+    "function": "Present the supported use exactly as pictured, with the product in the position and action shown; do not invent a mechanism, performance effect or extra hands.",
+    "dimensions": "Show the measured object straight on and filling the frame, without perspective exaggeration, arrows, rulers or scales.",
+    "scene": "Retain the authentic use environment, scale, objects and action visible in the source photo, with the product clearly recognisable in place.",
 }
 
 
 def _prompt(product, card):
+    localization = ""
+    if image_provider() != "nervgate":
+        localization = (
+            " Any lettering visible in the finished photograph must be Russian Cyrillic. Absolutely no Chinese "
+            "characters (Han script) anywhere in the image. Erase every Chinese promotional banner, price tag, "
+            "contact detail and marketplace mark from the reference instead of reproducing it; never invent Chinese "
+            "lettering. Remove Chinese company names, factory names and production place names, and never include "
+            "references such as '1688', 'Made in China', 'Tmall' or 'Taobao'. Do not translate Chinese wording into "
+            "Chinese-style banners: background areas that held such text become plain neutral surface. "
+        )
     return (
         "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. "
         + ROLE_PROMPTS[card["kind"]] +
-        " Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, "
-        "existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. Do not add accessories, "
-        "pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half "
-        "with space around it, on a simple neutral background consistent with the reference. Leave the lower "
-        "quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese "
-        "marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified "
-        "copy describe the subject; do not draw this copy: " +
+        " The frame must clearly contain the product itself; never return an empty scene, a plain backdrop or a "
+        "background-only image. Preserve the exact colour, silhouette, material appearance, structure, quantity, "
+        "orientation, existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. "
+        "Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred "
+        "in the upper half with space around it, on a simple neutral background consistent with the reference. "
+        "Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners "
+        "or Chinese marketplace artwork. Product markings on the actual object must remain. The staging should make "
+        "the verified points below visually evident without writing them; selected SKU and verified copy describe "
+        "the subject, do not draw this copy: " + localization +
         json.dumps({"sku": product["sku"], "title": card["title"], "facts": card["lines"]}, ensure_ascii=False)
     )
 
@@ -190,6 +206,7 @@ def _load_product(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     root = ctx.root
     cache = _read(ctx.cache_file) if ctx.cache_file.is_file() else {}
+    tracing.annotate(metadata={"cache_status": "hit" if "product" in cache else "miss"})
     if "product" in cache:
         product = _read(_verified(root, "product.json", cache["product"]))
         for asset in product["assets"]:
@@ -215,11 +232,13 @@ def _plan_cards(state: AgentState, runtime: Runtime[RunContext]):
     ctx = runtime.context
     root, cache, product = ctx.root, dict(state["cache"]), state["product"]
     mode = state["manifest"]["analysis"]
+    tracing.annotate(metadata={"cache_status": "hit" if "plan" in cache else "miss"})
     plan = None
     if "plan" in cache:
         plan = _read(_verified(root, "plan.json", cache["plan"]))
         issues = source_evidence_issues(product, plan, root)
         if issues:
+            tracing.timing_annotate(metadata={"cache_status": "miss"})
             operations = root / ".state" / "operations"
             if cache.get("cloud_originals") or any(operations.glob("*/state.json")):
                 raise ValueError(f"Cached plan has unverified Image 2.5 source evidence and existing cloud "
@@ -276,34 +295,55 @@ def _effective_plan(plan, product, specifications):
 def _render(renderer, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
     kind = card["kind"]
     reference = _local(root, asset["path"])
+    supplier_reference = reference
+    localize_source = image_provider() != "nervgate"
+    if localize_source:
+        from .localize import localize_image
+        reference = localize_image(reference, root=root, kind=kind, stage="reference")
     cloud = renderer == "nervgate" and kind not in photo_for
     raw_name = f"originals/{kind}.png"
     cached = cache.setdefault("cloud_originals", {}).get(kind)
+    cache_status = ("hit" if cached else "miss") if cloud else "not_applicable"
+    tracing.annotate(metadata={"cache_status": cache_status, "kind": kind, "card_kind": kind})
     operation = root / ".state" / "operations" / kind
     if cached:
         try:
             _verified(root, raw_name, cached["sha256"])
         except ValueError:
-            if not (operation / "state.json").is_file():
+            if cached.get("model") == "composite" or not (operation / "state.json").is_file():
                 raise ValueError(f"Cannot restore {kind} without its saved operation")
             generate_image(cached["prompt"], _local(root, planned_asset["path"]), root / raw_name, operation)
             _verified(root, raw_name, cached["sha256"])
     prompt = _prompt(product, card)
     if cloud and not cached:
-        state = generate_image(prompt, reference, root / raw_name, operation)
-        cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
-                  "status": state.get("status"), "prompt": prompt}
+        from .composite import CompositeUnavailable, composite_kinds
+        if kind in composite_kinds():
+            try:
+                from .composite import generate as composite_generate
+                state = composite_generate(kind, reference, root / raw_name,
+                                           root / ".state" / "composite" / kind)
+                cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state["model"],
+                          "status": state["status"], "prompt": f"composite:{kind}"}
+            except CompositeUnavailable as exc:
+                tracing.annotate(metadata={"composite_fallback": type(exc).__name__})
+        if not cached:
+            state = generate_image(prompt, reference, root / raw_name, operation)
+            cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
+                      "status": state.get("status"), "prompt": prompt}
         cache["cloud_originals"][kind] = cached
         write_json(cache_file, cache)
     if cloud:
         source = root / raw_name
-        method = "nervgate"
+        method = "composite" if cached and cached.get("model") == "composite" else image_provider()
     else:
         source = reference
         method = "source_photo"
         if not cached:
-            raw_name = f"originals/{kind}-source{reference.suffix}"
-            write_bytes(root / raw_name, reference.read_bytes())
+            raw_name = f"originals/{kind}-source{supplier_reference.suffix}"
+            write_bytes(root / raw_name, supplier_reference.read_bytes())
+    if localize_source:
+        source = localize_image(source, root=root, kind=kind, stage="rendered",
+                                labels=[card["title"], *card["lines"]])
     target = f"images/{kind}.png"
     metrics = render_card(card, source, root / target, cloud=cloud)
     result = {"kind": kind, "path": target, "asset_id": asset["id"], "method": method, "reference": asset["path"],
@@ -560,9 +600,21 @@ def _trace_manifest(manifest):
     tracing.annotate(metadata=metadata, output=output)
 
 
-def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
+def _timing_options(args):
+    path = getattr(args, "timing", None)
+    metadata_path = getattr(args, "timing_metadata", None)
+    metadata = None
+    if metadata_path is not None:
+        metadata = _read(metadata_path)
+        if not isinstance(metadata, dict):
+            raise ValueError("Timing metadata must be a JSON object")
+    return {"timing_path": path, "timing_metadata": metadata}
+
+
+def review_archive(directory, *, review_retries=DEFAULT_RETRIES, timing_path=None, timing_metadata=None):
     root = directory.resolve()
-    with tracing.trace_run("review", root, metadata={"review_retries": review_retries}):
+    with tracing.trace_run("review", root, metadata={"review_retries": review_retries},
+                           timing_path=timing_path, timing_metadata=timing_metadata):
         _local(root, "manifest.json")
         if any(p.is_symlink() for p in root.rglob("*")):
             raise ValueError("Output directory must not contain symlinks")
@@ -575,7 +627,7 @@ def review_archive(directory, *, review_retries=DEFAULT_RETRIES):
 def execute(args):
     root = args.out.resolve()
     with tracing.trace_run("run", root, metadata={"review_retries": args.review_retries,
-                                                 "request_review": args.visual_review}):
+                                                 "request_review": args.visual_review}, **_timing_options(args)):
         manifest = _execute(args, root)
         _trace_manifest(manifest)
         return manifest
@@ -600,8 +652,8 @@ def _execute(args, root):
             raise ValueError("Run inputs changed; use a new output directory")
         reasoning_model = None
         if args.analysis == "model":
-            from .llm import MODEL
-            reasoning_model = MODEL
+            from .llm import model_name
+            reasoning_model = model_name()
             _check_cached_model(root, reasoning_model)
         context = RunContext(root, request_review=args.visual_review, supplier_dir=base,
                              reasoning_model=reasoning_model, review_retries=args.review_retries)
@@ -633,7 +685,7 @@ def main(argv=None):
     try:
         with startup_tracing(getattr(args, "trace", None)):
             if args.command == "review":
-                review_archive(args.out, review_retries=args.review_retries)
+                review_archive(args.out, review_retries=args.review_retries, **_timing_options(args))
             else:
                 execute(args)
     except (ValueError, OSError, RuntimeError, KeyError) as exc:

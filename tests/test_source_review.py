@@ -72,7 +72,8 @@ class SourceReviewTests(unittest.TestCase):
             patch("pipeline.source_review.pair_codes", return_value=("764290", "243761")),
             patch("pipeline.source_review.generate_image", side_effect=self.generate),
             patch("pipeline.source_review.read_report", side_effect=self.read),
-            patch.dict(os.environ, {"IMAGE_BASE_URL": "https://images.example.com/v1"}),
+            patch.dict(os.environ, {"IMAGE_BASE_URL": "https://images.example.com/v1",
+                                    "IMAGE_MODEL": "test-review-model"}),
         ]
         for mocked in patches:
             mocked.start()
@@ -111,7 +112,7 @@ class SourceReviewTests(unittest.TestCase):
         result = self.verify()
         self.assertEqual((result["matched"], result["product"], result["supported"]), (True, True, True))
         self.assertEqual(result["basis"], "Same round metal hinge")
-        self.assertEqual(result["model"], "GPT-Image-2.5-Flare")
+        self.assertEqual(result["model"], "test-review-model")
         prompt, target, operation, model = self.requests[-1]
         self.assertEqual(model, result["model"])
         self.assertIn("Round metal hinge", prompt)

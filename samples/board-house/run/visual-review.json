@@ -1,0 +1,129 @@
+{
+  "method": "vision_verdict",
+  "model": "k3.1-pro",
+  "protocol": "vision-verdict-v1",
+  "status": "pass",
+  "cards": [
+    {
+      "kind": "hero",
+      "model": "k3.1-pro",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: Light-grey/white expandable modular house with black structural trim, a glazed grid door and four visible windows, photographed outdoors in rain; no product brand marking is visible.",
+        "Final: The same house shape, trim, door and window arrangement, shown against a dark studio-style background. The added bottom caption reads exactly “Бренд: Yitai” and is fully legible."
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "vision_llm",
+      "report_file": "visual-evidence/hero-1266415a436212499581d5e91386592ed6ed0ddb8322274cde0bbc96c7fd2930.json",
+      "report_sha256": "21a0bbc032c7fd8d7b47bb2ea76c5a2c86107a619dd180124d3f9bc619cf2944",
+      "fingerprint": "1266415a436212499581d5e91386592ed6ed0ddb8322274cde0bbc96c7fd2930",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    },
+    {
+      "kind": "detail",
+      "model": "k3.1-pro",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: Light-grey modular expandable house with a black steel frame, glazed central door and four visible windows; Chinese heading “出口案例展示” and a Chinese specification table are visible.",
+        "Final: The same light-grey and black modular house, with identical door, windows, framing and visible Chinese markings; the added Russian caption reads “Детали конструкции” and “Установка: сборка на месте”."
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "vision_llm",
+      "report_file": "visual-evidence/detail-da75c83835d8d631992b104fc5aba0ea8460ca6bd9715f1118b05d065bfc9e24.json",
+      "report_sha256": "4ef46f4e3139d0381bf4c3a1b8e788ba82d3f6b9670e3fe11333278fffe52c35",
+      "fingerprint": "da75c83835d8d631992b104fc5aba0ea8460ca6bd9715f1118b05d065bfc9e24",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    },
+    {
+      "kind": "benefit",
+      "model": "k3.1-pro",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: Light-grey expandable modular house with a black frame, glazed central door and white-framed windows; Chinese advertising text overlays the reference photo.",
+        "Final: The same house, colours, door/window configuration and visible markings are shown. The added teal panel reads “Преимущества” and “Гарантийный срок: 15-20 лет”; both are complete and legible."
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "vision_llm",
+      "report_file": "visual-evidence/benefit-c49cbe6bfb95143ecd63525dd0e8afb07a8e963cde83e16d3fbf63175a164910.json",
+      "report_sha256": "7fa355e02a7ea18b74fcf75ce8f97a0213f2e1a1a0ef9dcaf5268cf917aa6842",
+      "fingerprint": "c49cbe6bfb95143ecd63525dd0e8afb07a8e963cde83e16d3fbf63175a164910",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "pass",
+        "regions": [
+          {
+            "region": "caption",
+            "box": [
+              46,
+              1002,
+              573,
+              1146
+            ],
+            "expected": [
+              "15–20"
+            ],
+            "reader": "apple_vision",
+            "observed": [
+              "Преимущества",
+              "Гарантийный срок: 15-20 лет"
+            ],
+            "match": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "function",
+      "model": "k3.1-pro",
+      "checks": {
+        "product": "pass",
+        "copy": "pass",
+        "layout": "pass"
+      },
+      "reasons": [
+        "Reference: Light-grey/white expandable prefab house with black structural trim, a glazed white door and four visible window units. Visible Chinese markings include “外贸报价总失败?”, “三合一移动”, “双翼拓展房” and “21年工厂助你拿单!”.",
+        "Final: The same house, colours, configuration and markings, with an added legible Russian caption panel reading “Как это работает” and “Установка: сборка на месте”. No visible product difference."
+      ],
+      "decision": "pass",
+      "readable": true,
+      "reader": "vision_llm",
+      "report_file": "visual-evidence/function-ff458c158edfae5568fe3d490c387d537e49844c8d561e9c9651c9ebcf6bd0da.json",
+      "report_sha256": "b74d190825af0c16d755f9951daf50dd3444236a473093e3347fdb514dffb96b",
+      "fingerprint": "ff458c158edfae5568fe3d490c387d537e49844c8d561e9c9651c9ebcf6bd0da",
+      "model_decision": "pass",
+      "number_check": {
+        "method": "final_pixels_ocr",
+        "status": "not_applicable",
+        "regions": []
+      }
+    }
+  ],
+  "pending": [],
+  "retry_plan": []
+}

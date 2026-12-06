@@ -1,0 +1,184 @@
+[
+  {
+    "id": "f5",
+    "kind": "function",
+    "ru": "Установка: сборка на месте",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "安装方式: 现场组装",
+        "clause": "安装方式: 现场组装"
+      },
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "安装方式: 现场组装",
+        "clause": "安装方式: 现场组装"
+      }
+    ]
+  },
+  {
+    "id": "f7",
+    "kind": "benefit",
+    "ru": "Гарантийный срок: 15-20 лет",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "质保年限: 15-20",
+        "clause": "质保年限: 15-20"
+      }
+    ]
+  },
+  {
+    "id": "f16",
+    "kind": "identity",
+    "ru": "Бренд: Yitai",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "品牌: 亿泰",
+        "clause": "品牌: 亿泰"
+      }
+    ]
+  },
+  {
+    "id": "f28",
+    "kind": "detail",
+    "ru": "Установка: сборка на месте",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "安装方式: 现场组装",
+        "clause": "安装方式: 现场组装"
+      }
+    ]
+  },
+  {
+    "id": "f30",
+    "kind": "detail",
+    "ru": "Сертификация: ЕС CE",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "认证: 欧盟ce认证",
+        "clause": "认证: 欧盟ce认证"
+      }
+    ]
+  },
+  {
+    "id": "f31",
+    "kind": "detail",
+    "ru": "Гарантия: 15-20 лет",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "质保年限: 15-20",
+        "clause": "质保年限: 15-20"
+      }
+    ]
+  },
+  {
+    "id": "f33",
+    "kind": "identity",
+    "ru": "15 футов, двойное крыло",
+    "source_ids": [
+      "sku"
+    ],
+    "evidence": [
+      {
+        "source_id": "sku",
+        "mode": "text",
+        "quote": "15尺双翼",
+        "clause": "15尺双翼"
+      }
+    ]
+  },
+  {
+    "id": "f34",
+    "kind": "identity",
+    "ru": "Тип: Мобильный дом",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "种类: 活动房",
+        "clause": "种类: 活动房"
+      }
+    ]
+  },
+  {
+    "id": "f35",
+    "kind": "material",
+    "ru": "Материал: Цветная стальная панель",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "材质: 彩钢板",
+        "clause": "材质: 彩钢板"
+      }
+    ]
+  },
+  {
+    "id": "f41",
+    "kind": "identity",
+    "ru": "Тип: мобильный дом",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "种类: 活动房",
+        "clause": "种类: 活动房"
+      }
+    ]
+  },
+  {
+    "id": "f43",
+    "kind": "identity",
+    "ru": "Происхождение: Хэбэй",
+    "source_ids": [
+      "description"
+    ],
+    "evidence": [
+      {
+        "source_id": "description",
+        "mode": "text",
+        "quote": "产地/品牌: 河北",
+        "clause": "产地/品牌: 河北"
+      }
+    ]
+  }
+]

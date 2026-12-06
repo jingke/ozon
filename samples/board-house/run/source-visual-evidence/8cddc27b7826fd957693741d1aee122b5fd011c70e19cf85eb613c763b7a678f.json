@@ -1,0 +1,31 @@
+{
+  "fingerprint": "8cddc27b7826fd957693741d1aee122b5fd011c70e19cf85eb613c763b7a678f",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-5",
+    "purpose": "ocr",
+    "statement": "Easy installation:4 workers10 mins=1 house / Легкая установка: 4 рабочих, 10 минут = 1 дом",
+    "region": "Bottom text line",
+    "transcription": "Easy installation:4 workers10 mins=1 house",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "d9d668c1796e556d9907e8735eeb6cf82ba24cdafb82e767e6053ef924afe1af"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Expandable House assembly mechanism and Yitai manufacturer match",
+    "label": "",
+    "clause": ""
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fingerprint": "93a1ec0058b8d183481c4394e30f3faf0956eb0ae586465e1faf5fd0c9980e9f",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-12",
+    "purpose": "role:detail",
+    "statement": "Comparison chart showing pain points of traditional housing vs this product",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "fe4739e8beb37e965d640b9bceaf50e555a3d431b3e7a192306c30af80542747"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "no",
+    "basis": "Source shows alternative housing types (concrete, shack, corrugated) as pain points, not the specific expandable house",
+    "label": "",
+    "clause": ""
+  }
+}

@@ -17,14 +17,20 @@ import httpx
 from PIL import Image, ImageOps
 
 from .storage import locked, write_bytes, write_json
-from .tracing import annotate, observation
+from .tracing import annotate, observation, timing_annotate, timing_span
 
 
 DEFAULT_BASE = "https://www.nervgate.com/v1"
-DEFAULT_MODEL = "GPT-Image-2.5-Flare"
 MAX_RESPONSE = 72 * 1024 * 1024
 
 
+def _trace_model(model: str) -> str:
+    """Only the configured model name is traced; arbitrary strings may carry private URLs."""
+    configured = os.environ.get("IMAGE_MODEL", "").strip()
+    return model if model and model == configured else "custom"
+
+
+@timing_span("nervgate.reference_encode")
 def _reference(path: Path) -> str:
     with Image.open(path) as original:
         photo = ImageOps.exif_transpose(original).convert("RGB")
@@ -34,13 +40,16 @@ def _reference(path: Path) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+@timing_span("nervgate.http")
 def _request(client, method, url, **kwargs):
+    timing_annotate(metadata={"http_method": method})
     with client.stream(method, url, follow_redirects=False, **kwargs) as resp:
         raw = bytearray()
         for part in resp.iter_bytes():
             if len(raw) + len(part) > MAX_RESPONSE:
                 raise RuntimeError("响应超过大小上限，请核对原操作")
             raw.extend(part)
+        timing_annotate(metadata={"http_status": resp.status_code})
         return resp.status_code, resp.headers, bytes(raw)
 
 
@@ -114,7 +123,9 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
                    additional_references=()) -> dict:
     """Writes a verified PNG. Reusing a state directory can only recover its original task."""
     base = (os.environ.get("IMAGE_BASE_URL") or DEFAULT_BASE).rstrip("/")
-    model = model or os.environ.get("IMAGE_MODEL") or DEFAULT_MODEL
+    model = model or os.environ.get("IMAGE_MODEL", "").strip()
+    if not model:
+        raise ValueError("请配置 IMAGE_MODEL")
     key = os.environ.get("IMAGE_API_KEY")
     if not key:
         raise ValueError("请配置 IMAGE_API_KEY")
@@ -127,7 +138,7 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
     state_file = state_dir / "state.json"
     headers = {"Authorization": f"Bearer {key}"}
     connection = nullcontext(client) if client is not None else httpx.Client(timeout=httpx.Timeout(600, connect=20))
-    trace_model = DEFAULT_MODEL if model.casefold() == DEFAULT_MODEL.casefold() else "custom"
+    trace_model = _trace_model(model)
     with observation("nervgate.image", as_type="generation", model=trace_model,
                      metadata=_operation_metadata(state_dir, target), input={"image_count": len(body["image"])},
                      model_parameters={"image_size": body["image_size"], "aspect_ratio": body["aspect_ratio"], "n": 1}), \

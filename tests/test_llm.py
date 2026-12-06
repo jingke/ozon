@@ -30,6 +30,8 @@ def completed(text, model=MODEL):
 class AstraClientTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1",
+                                                   "REASONING_MODEL": MODEL,
+                                                   "REASONING_RETRIES": "0",
                                                    "REASONING_API_KEY": "reasoning-test",
                                                    "REASONING_BASE_URL": "https://www.nervgate.com/v1",
                                                    "IMAGE_API_KEY": "image-test"}, clear=True))
@@ -73,12 +75,10 @@ class AstraClientTests(unittest.TestCase):
             ("input_image", "data:image/png;base64," + base64.b64encode(b"png fixture").decode()),
             ("input_image", url)])
 
-    def test_legacy_settings_and_missing_reasoning_credentials_fail_before_sending(self):
-        for setting in ({"REASONING_MODEL": "k3"}, {"REASONING_BASE_URL": "https://api.kimi.com/coding/v1"},
-                        {"REASONING_API_KEY": ""}):
-            with self.subTest(setting=list(setting)), patch.dict(os.environ, setting):
-                with self.assertRaisesRegex(ValueError, "REASONING_"):
-                    llm.chat("test")
+    def test_missing_reasoning_credentials_fail_before_sending(self):
+        with patch.dict(os.environ, {"REASONING_API_KEY": ""}):
+            with self.assertRaisesRegex(ValueError, "REASONING_API_KEY"):
+                llm.chat("test")
         self.assertEqual(self.requests, [])
 
     def test_key_without_a_provider_address_is_never_forwarded_to_a_new_gateway(self):
@@ -176,3 +176,88 @@ class AstraClientTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, f"HTTP {code}"):
                     llm.chat("private prompt")
                 update.assert_called_once_with(metadata={"http_status": code})
+
+
+CHAT_CHUNKS = [
+    {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "k3.1-pro",
+     "choices": [{"index": 0, "delta": {"content": "Готово"}, "finish_reason": None}]},
+    {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "k3.1-pro",
+     "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+     "usage": {"prompt_tokens": 9, "completion_tokens": 4, "total_tokens": 13}},
+]
+
+
+class ChatProtocolTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {
+            "PYTHON_DOTENV_DISABLED": "1", "REASONING_MODEL": "k3.1-pro",
+            "REASONING_API_KEY": "kimi-test", "REASONING_BASE_URL": "https://api.kimi.com/coding/v1"},
+            clear=True))
+        self.requests = []
+
+    def send(self, body):
+        def handler(request):
+            self.requests.append(request)
+            return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                                  content=("".join("data: " + json.dumps(c) + "\n\n" for c in CHAT_CHUNKS)
+                                           + "data: [DONE]\n\n").encode())
+        def client(**kw):
+            return OpenAI(http_client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
+        with patch("pipeline.llm.OpenAI", side_effect=client):
+            return llm.chat(body)
+
+    def test_chat_model_streams_text_from_chat_completions(self):
+        self.assertEqual(self.send("ping"), "Готово")
+        req = self.requests[0]
+        self.assertEqual(str(req.url), "https://api.kimi.com/coding/v1/chat/completions")
+        self.assertEqual(json.loads(req.content)["model"], "k3.1-pro")
+
+    def test_explicit_responses_protocol_overrides_detection(self):
+        self.enterContext(patch.dict(os.environ, {"REASONING_API": "responses"}))
+        body = "data: " + json.dumps(completed("Готово", model="k3.1-pro")) + "\n\n" + "data: [DONE]\n\n"
+        def handler(request):
+            self.requests.append(request)
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode())
+        def client(**kw):
+            return OpenAI(http_client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
+        with patch("pipeline.llm.OpenAI", side_effect=client):
+            self.assertEqual(llm.chat("ping"), "Готово")
+        self.assertEqual(str(self.requests[0].url), "https://api.kimi.com/coding/v1/responses")
+
+
+class RetryTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(os.environ, {
+            "PYTHON_DOTENV_DISABLED": "1", "REASONING_MODEL": "k3.1-pro",
+            "REASONING_API_KEY": "kimi-test", "REASONING_BASE_URL": "https://api.kimi.com/coding/v1",
+            "REASONING_RETRIES": "2"}, clear=True))
+        self.requests = []
+
+    def run_with(self, handler):
+        def record(request):
+            self.requests.append(request)
+            return handler(request)
+
+        def client(**kw):
+            return OpenAI(http_client=httpx.Client(transport=httpx.MockTransport(record)), **kw)
+        with patch("pipeline.llm.OpenAI", side_effect=client):
+            return llm.chat("ping")
+
+    def test_transient_429_honours_retry_after_and_succeeds(self):
+        body = "".join("data: " + json.dumps(c) + "\n\n" for c in CHAT_CHUNKS) + "data: [DONE]\n\n"
+        def handler(request):
+            if len(self.requests) == 1:
+                return httpx.Response(429, headers={"retry-after": "0", "content-type": "application/json"},
+                                      json={"error": {"message": "rate limit reached"}})
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode())
+        self.assertEqual(self.run_with(handler), "Готово")
+        self.assertEqual(len(self.requests), 2)
+
+    def test_quota_429_is_not_retried_by_the_outer_loop(self):
+        def handler(request):
+            return httpx.Response(429, headers={"retry-after": "0", "content-type": "application/json"},
+                                  json={"error": {"message": "You've reached your 5-hour usage limit."}})
+        with self.assertRaisesRegex(RuntimeError, "额度用尽"):
+            self.run_with(handler)
+        # The OpenAI SDK retries once internally; our loop must not add further attempts.
+        self.assertLessEqual(len(self.requests), 2)

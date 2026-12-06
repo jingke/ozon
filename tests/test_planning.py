@@ -18,6 +18,7 @@ def source(id_, fact_kind, text, ru, **extra):
 
 class PlanningTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"IMAGE_MODEL": "test-review-model"}))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -72,7 +73,7 @@ class PlanningTests(unittest.TestCase):
         from pipeline.source_review import PROTOCOL
         def sha(path):
             return hashlib.sha256(path.read_bytes()).hexdigest()
-        binding = dict(endpoint=review_endpoint(), model="GPT-Image-2.5-Flare", protocol=PROTOCOL, sku=sku,
+        binding = dict(endpoint=review_endpoint(), model="test-review-model", protocol=PROTOCOL, sku=sku,
                        anchor_id=anchor_id, asset_id=asset_id, purpose=purpose, statement=statement,
                        region=region, transcription=transcription, sku_label=sku_label, anchor=sha(anchor), source=sha(source))
         key = hashlib.sha256(json.dumps(binding, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -81,7 +82,7 @@ class PlanningTests(unittest.TestCase):
         Image.new("RGB", (100,150), "white").save(path)
         return dict(matched=True, product=True, supported=True, basis="Verified matching table surface",
                     transcription=transcription, sku_label=None if anchor_id else sku_label,
-                    model="GPT-Image-2.5-Flare", protocol=PROTOCOL, reader="tesseract", readable=True,
+                    model="test-review-model", protocol=PROTOCOL, reader="tesseract", readable=True,
                     binding=binding, report_file=path.relative_to(root).as_posix(), report_sha256=sha(path))
 
     def test_all_card_copy_traces_to_exact_evidence_and_matching_photo(self):
@@ -229,9 +230,9 @@ class PlanningTests(unittest.TestCase):
                                   ["role:detail", "role:scene", "ocr", "visual", "visual"])
         self.assertEqual({c["kind"] for c in plan["cards"]}, {"hero","detail","scene","dimensions"})
         self.assertEqual(plan["asset_roles"]["scene"]["anchor_id"], "sku")
-        self.assertEqual(plan["asset_roles"]["scene"]["model"], "GPT-Image-2.5-Flare")
+        self.assertEqual(plan["asset_roles"]["scene"]["model"], "test-review-model")
         dim = next(f for f in plan["facts"] if f["kind"] == "dimensions")
-        self.assertEqual(dim["evidence"][0]["verification"]["model"], "GPT-Image-2.5-Flare")
+        self.assertEqual(dim["evidence"][0]["verification"]["model"], "test-review-model")
         self.assertEqual(dim["evidence"][0]["quote"], "Table width 45 cm")
         def mismatch(*args, **kwargs):
             return dict(self.source_result(*args, **kwargs), transcription="Table width 54 cm")
@@ -283,7 +284,7 @@ class PlanningTests(unittest.TestCase):
         source.write_bytes(saved)
         verification["model"] = "kimi"
         self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
-        verification["model"] = "GPT-Image-2.5-Flare"
+        verification["model"] = "test-review-model"
         verification.update(anchor_id="unknown",sku_label="other variant")
         self.assertFalse(check_set(self.product,plan,self.root,rendered)["passed"])
         for change in ({"matched":False}, {"product":False}, {"supported":False}, {"basis":""}, {"model":"k3"}):
@@ -380,8 +381,11 @@ class PlanningTests(unittest.TestCase):
             make_plan(self.product, self.root)
         self.assertEqual(set(attached), {f"raw-{i}" for i in range(13)})
 
-    def test_unknown_model_source_and_malformed_response_report_errors(self):
-        for response in [{"facts": [{"source_id": "unknown"}], "cards": []}, {}, {"facts": [], "cards": 2}]:
+    def test_unknown_model_source_is_skipped_but_malformed_plans_are_errors(self):
+        # A weaker model can cite an id it invented; the row is dropped and recorded as an omission.
+        plan = self.model_plan({"facts": [{"source_id": "unknown"}], "cards": []})
+        self.assertTrue(any("unknown source" in o["reason"] for o in plan["omissions"]))
+        for response in [{}, {"facts": [], "cards": 2}]:
             with self.subTest(response=response), self.assertRaises(ValueError):
                 self.model_plan(response)
 

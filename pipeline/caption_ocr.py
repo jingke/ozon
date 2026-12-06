@@ -10,6 +10,7 @@ from PIL import Image
 from .planning import NUMBER, SPEC_UNITS
 from .render import _card_measurement
 from .report_ocr import BlankReviewSlip, read_report
+from .tracing import annotate, timing_span
 
 
 _SIGNED_NUMBER = rf"[+−-]?{NUMBER.pattern}"
@@ -69,8 +70,10 @@ def _regions(card, metrics, size):
         yield "height_label", f"{long} {unit}", (x1+21, y0, size[0], y1)
 
 
+@timing_span("ocr.numbers")
 def check_numbers(card, final, metrics):
     """Read the actual final pixels. The planned copy supplies only the comparison target."""
+    annotate(metadata={"kind": card.get("kind"), "card_kind": card.get("kind")})
     report = {"method": "final_pixels_ocr", "status": "not_applicable", "regions": []}
     if not any(NUMBER.search(line) for line in [card["title"], *card["lines"]]):
         return report

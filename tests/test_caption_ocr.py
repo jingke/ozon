@@ -34,10 +34,13 @@ class CaptionOCRTests(unittest.TestCase):
 
     def test_model_pass_and_wrong_visible_digit_produce_review_with_distinct_evidence(self):
         raw = {r["kind"]: r for r in archive("visual-review.json")["cards"]}
+        from pipeline.image_review import review_model
         def service(kind, *args, **kwargs):
-            return dict(raw[kind], decision=raw[kind].get("model_decision", raw[kind]["decision"]))
+            return dict(raw[kind], decision=raw[kind].get("model_decision", raw[kind]["decision"]),
+                        model=review_model())
 
-        with patch.dict(os.environ, {"IMAGE_BASE_URL": "https://www.nervgate.com/v1"}), \
+        with patch.dict(os.environ, {"IMAGE_BASE_URL": "https://www.nervgate.com/v1",
+                              "IMAGE_MODEL": "GPT-Image-2.5-Flare"}), \
                 patch("pipeline.quality.review_card", side_effect=service), \
                 patch("pipeline.caption_ocr.read_report", side_effect=[
                     ("apple_vision", ["55 карт"]), ("apple_vision", ["98 × 63 мм"]),

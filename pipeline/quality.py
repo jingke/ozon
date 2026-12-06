@@ -9,8 +9,11 @@ from pathlib import Path
 from PIL import Image, UnidentifiedImageError
 
 from .caption_ocr import check_numbers
-from .image_review import MODEL, PROTOCOL, ReviewUnavailable, read_card, review_card, review_endpoint
+from .image_review import (ReviewUnavailable, read_card, review_card, review_endpoint,
+                           review_method, review_model, review_protocol)
+from .review_backend import backend
 from .storage import write_json
+from .tracing import timing_annotate, timing_span
 from .planning import CARD_RULES, PACKAGE, _measurements, _numbers, _units, legal_asset_roles, ocr_sku_match, source_clause, source_evidence_issues
 
 
@@ -159,6 +162,7 @@ def _check_card(card, facts, sources, assets, root, plan, report):
         report("russian_copy", "Planned text must contain Russian and be free of untranslated Chinese or replacement glyphs")
 
 
+@timing_span("qa.check_set")
 def check_set(product: dict, plan: dict, root: Path, rendered: list[dict]) -> dict:
     """Return the deterministic verdict; visual_review holds unresolved human questions."""
     root = Path(root).resolve()
@@ -238,8 +242,10 @@ def _valid_slip(root, relative, sha256):
 
 
 def _valid_report(item, root, kind, key):
+    if backend() == "vision":
+        return _valid_verdict(item, root, kind, key)
     expected = f"visual-evidence/{kind}-{key}.png"
-    if (not isinstance(item, dict) or item.get("kind") != kind or item.get("model") != MODEL
+    if (not isinstance(item, dict) or item.get("kind") != kind or item.get("model") != review_model()
             or item.get("report_file") != expected or not _valid_slip(root, expected, item.get("report_sha256"))):
         return False
     reasons = item.get("reasons")
@@ -268,10 +274,45 @@ def _read_metadata(path):
     return data if isinstance(data, dict) else {}
 
 
+def _valid_verdict(item, root, kind, key):
+    """Vision receipts are canonical JSON; the identity and consistency rules mirror the slips."""
+    expected = f"visual-evidence/{kind}-{key}.json"
+    if (not isinstance(item, dict) or item.get("kind") != kind or item.get("model") != review_model()
+            or item.get("reader") != "vision_llm" or item.get("report_file") != expected):
+        return False
+    path = _path(root, expected)
+    if path is None or path != root / expected or not path.is_file():
+        return False
+    try:
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != item.get("report_sha256"):
+            return False
+        receipt = json.loads(data.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if (not isinstance(receipt, dict) or receipt.get("fingerprint") != key
+            or receipt.get("protocol") != review_protocol() or receipt.get("model") != review_model()
+            or receipt.get("checks") != item.get("checks")):
+        return False
+    reasons = item.get("reasons")
+    if not isinstance(reasons, list) or not reasons or not all(isinstance(r, str) and r.strip() for r in reasons):
+        return False
+    checks, decision = item.get("checks"), item.get("decision")
+    if not isinstance(checks, dict) or checks.keys() != {"product", "copy", "layout"} or any(
+            value not in ("pass", "flag", "unsure") for value in checks.values()):
+        return False
+    return item.get("readable") is True and (
+        decision == "review" or (decision == "pass" and all(value == "pass" for value in checks.values())))
+
+
 def _published_reviews(root):
     data = _read_metadata(_path(root, "visual-review.json"))
-    if (data.get("method") == "image_report" and data.get("model") == MODEL
-            and data.get("protocol") == PROTOCOL and isinstance(data.get("cards"), list)):
+    try:
+        model = review_model()
+    except ValueError:
+        return {}
+    if (data.get("method") == review_method() and data.get("model") == model
+            and data.get("protocol") == review_protocol() and isinstance(data.get("cards"), list)):
         return {r["fingerprint"]: r for r in data["cards"] if isinstance(r, dict)
                 and isinstance(r.get("fingerprint"), str)}
     return {}
@@ -295,7 +336,7 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
             cache[key] = {field: record.get(field) for field in ("kind", "model", "report_file", "report_sha256")}
     if cache_path is not None and cache:
         write_json(cache_path, cache)
-    namespace = {"model": MODEL, "protocol": PROTOCOL, "endpoint": review_endpoint()}
+    namespace = {"model": review_model(), "protocol": review_protocol(), "endpoint": review_endpoint()}
     receipt_attempts = receipt_attempts or {}
     tasks = []
     for card in plan["cards"]:
@@ -325,11 +366,11 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
         relative = f"visual-evidence/{kind}-{key}.png"
         state_path = root / ".state" / "review-operations" / key / "state.json"
         from_archive = (isinstance(item, dict) and "decision" not in item
-                        and item.get("model") == MODEL and item.get("kind") == kind
+                        and item.get("model") == review_model() and item.get("kind") == kind
                         and item.get("report_file") == relative
                         and _valid_slip(root, relative, item.get("report_sha256")))
         operation = _read_metadata(state_path)
-        delivered = (operation.get("model") == MODEL and operation.get("base") == namespace["endpoint"]
+        delivered = (operation.get("model") == review_model() and operation.get("base") == namespace["endpoint"]
                      and operation.get("status") == "delivered"
                      and _valid_slip(root, relative, operation.get("output_sha256")))
         try:
@@ -363,7 +404,8 @@ def review_images(product: dict, plan: dict, root: Path, rendered: list[dict], *
             reviews.append(row)
     pending = [kind for kind, key, *_ in tasks if key not in accepted]
     status = "pending" if pending else "review" if any(r["decision"] == "review" for r in reviews) else "pass"
-    result = dict(method="image_report", model=MODEL, protocol=PROTOCOL, status=status, cards=reviews, pending=pending)
+    result = dict(method=review_method(), model=review_model(), protocol=review_protocol(), status=status,
+                  cards=reviews, pending=pending)
     if error:
         result.update(status="unavailable", reason=error)
     return result

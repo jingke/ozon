@@ -1,0 +1,20 @@
+{
+  "fingerprint": "da75c83835d8d631992b104fc5aba0ea8460ca6bd9715f1118b05d065bfc9e24",
+  "kind": "detail",
+  "model": "k3.1-pro",
+  "protocol": "vision-verdict-v1",
+  "checks": {
+    "product": "pass",
+    "copy": "pass",
+    "layout": "pass"
+  },
+  "observations": {
+    "left": "Light-grey modular expandable house with a black steel frame, glazed central door and four visible windows; Chinese heading “出口案例展示” and a Chinese specification table are visible.",
+    "right": "The same light-grey and black modular house, with identical door, windows, framing and visible Chinese markings; the added Russian caption reads “Детали конструкции” and “Установка: сборка на месте”.",
+    "issues": ""
+  },
+  "caption": [
+    "Детали конструкции",
+    "Установка: сборка на месте"
+  ]
+}

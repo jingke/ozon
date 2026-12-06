@@ -1,0 +1,474 @@
+{
+  "offer_id": "1042998288439",
+  "source_url": "https://detail.1688.com/offer/1042998288439.html",
+  "title": "跨境出口三室一厅一厨一卫15尺双翼折叠拓展房带装修办公可移动房",
+  "sku": {
+    "id": "6061991380264",
+    "name": "15尺双翼"
+  },
+  "selection_reason": "按输入的规格精确匹配 SKU 6061991380264（15尺双翼）。",
+  "assets": [
+    {
+      "id": "gallery-1",
+      "role": "product",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01H6G1jT09tyI21stE_!!2213086536795-0-cib.jpg",
+      "path": "materials/gallery-1-eac33dd80dfb883a.jpg"
+    },
+    {
+      "id": "gallery-2",
+      "role": "gallery",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01iE4VztQt0jG21stE_!!2213086536795-0-cib.jpg",
+      "path": "materials/gallery-2-778bbb21f936dfd1.jpg"
+    },
+    {
+      "id": "gallery-3",
+      "role": "gallery",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01jntQEva2NlF21stE_!!2213086536795-0-cib.jpg",
+      "path": "materials/gallery-3-e9281458ce658c78.jpg"
+    },
+    {
+      "id": "gallery-4",
+      "role": "gallery",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01wfBFAVEhEOD21stE_!!2213086536795-0-cib.jpg",
+      "path": "materials/gallery-4-1be93c3e3a65a2c5.jpg"
+    },
+    {
+      "id": "gallery-5",
+      "role": "gallery",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01AJRAm5c3FaI21stE_!!2213086536795-0-cib.jpg",
+      "path": "materials/gallery-5-1edc475d7807d9df.jpg"
+    },
+    {
+      "id": "evidence-1",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01OBFF1lrqhxD1bRs9_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-1-2f8329e704c3a4cb.jpg"
+    },
+    {
+      "id": "evidence-2",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN013BecqCaGW8E1bRxM_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-2-f6d953d9d008c72a.jpg"
+    },
+    {
+      "id": "evidence-3",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01OaNRZc9HoSE1bRy5_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-3-1300986b2db6cf8e.jpg"
+    },
+    {
+      "id": "evidence-4",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01xHHwduMxHYE1bRwX_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-4-badc1ccf5bd8b5ae.jpg"
+    },
+    {
+      "id": "evidence-5",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01LPN2aG4GVvE1bRvG_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-5-d9d668c1796e556d.jpg"
+    },
+    {
+      "id": "evidence-6",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01KgJhwmJteSL1bRif_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-6-695e78254c96e68e.jpg"
+    },
+    {
+      "id": "evidence-7",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01TPHw1ILkhaD1bRpV_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-7-1be231f437538472.jpg"
+    },
+    {
+      "id": "evidence-8",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN011WaYg8QmsBF1bRog_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-8-de6af1f59663ebe5.jpg"
+    },
+    {
+      "id": "evidence-9",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01okNHXgr83AH1bRzQ_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-9-6c28d6d319955fb6.jpg"
+    },
+    {
+      "id": "evidence-10",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01s37Zoe204AOM7aoFz_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-10-9fdf49480bdea7fb.jpg"
+    },
+    {
+      "id": "evidence-11",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN013me62M204AOMFaD2F_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-11-caf0b093862bef8d.jpg"
+    },
+    {
+      "id": "evidence-12",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01KZqf4y204AOM7cxKE_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-12-fe4739e8beb37e96.jpg"
+    },
+    {
+      "id": "evidence-13",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01huAAGb204AOMRtNg9_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-13-7e2f798d8fdad41f.jpg"
+    },
+    {
+      "id": "evidence-14",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN011ddEuY204AOH3XisH_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-14-edc0faf5c3882997.jpg"
+    },
+    {
+      "id": "evidence-15",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01cG35gU204AOLdIxwV_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-15-66f5c5150509bcbf.jpg"
+    },
+    {
+      "id": "evidence-16",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01dcg42W204AOM7dxgX_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-16-67b85b56609cc51e.jpg"
+    },
+    {
+      "id": "evidence-17",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN019WVzkj204AOM7dctx_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-17-01ec87a832206c42.jpg"
+    },
+    {
+      "id": "evidence-18",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01ZPihKT204AONLEBqQ_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-18-25f78cda328e6e74.jpg"
+    },
+    {
+      "id": "evidence-19",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN017HFDd6204AOMFZbcZ_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-19-da5e69e9903f6add.jpg"
+    },
+    {
+      "id": "evidence-20",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01DkWAbO204AOM3O05H_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-20-63fcb15a315ce998.jpg"
+    },
+    {
+      "id": "evidence-21",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01NnoWxL204AOM3OKsY_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-21-a8cc25ef59e943b8.jpg"
+    },
+    {
+      "id": "evidence-22",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01T6bRVXDIz5G1bRtg_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-22-d243f8974de60709.jpg"
+    },
+    {
+      "id": "evidence-23",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01M749jnXfubJ1bRxy_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-23-1507e9bd6eb974d8.jpg"
+    },
+    {
+      "id": "evidence-24",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01Pf4pXMlQZRL1bRtQ_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-24-bd02c79502fef950.jpg"
+    },
+    {
+      "id": "evidence-25",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN016valfPm3zoC1bRuM_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-25-8f7d53ce7181bf60.jpg"
+    },
+    {
+      "id": "evidence-26",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01SO09Dd7PqVG1bRoh_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-26-18fcaafd50a497e6.jpg"
+    },
+    {
+      "id": "evidence-27",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01eEFAEvBdoUD1bRon_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-27-4f60e9dd20fc6932.jpg"
+    },
+    {
+      "id": "evidence-28",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN011ZScmvDEAtF1bRwz_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-28-aa73f32453ceab07.jpg"
+    },
+    {
+      "id": "evidence-29",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01NxaUq0i8oWF1bS4e_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-29-3e3950a4b1545366.jpg"
+    },
+    {
+      "id": "evidence-30",
+      "role": "evidence",
+      "source": "https://cbu01.alicdn.com/img/ibank/O1CN01KpAxlhApUtB1bS1Y_!!2213086536795-0-cib.jpg",
+      "path": "materials/evidence-30-e085b17398475bbe.jpg"
+    }
+  ],
+  "sources": [
+    {
+      "id": "sku",
+      "kind": "text",
+      "text": "15尺双翼"
+    },
+    {
+      "id": "title",
+      "kind": "text",
+      "text": "跨境出口三室一厅一厨一卫15尺双翼折叠拓展房带装修办公可移动房"
+    },
+    {
+      "id": "description",
+      "kind": "text",
+      "text": "材质: 彩钢板\n种类: 活动房\n品牌: 亿泰\n型号: 15尺双翼\n货号: 双翼003\n产地/品牌: 河北\n规格: 15尺双翼\n认证: 欧盟ce认证\n是否跨境出口专供货源: 是\n主要下游平台: 亚马逊,速卖通\n主要销售地区: 欧洲,南美,北美\n有可授权的自有品牌: 否\n是否外贸: 是\n质保年限: 15-20\n安装方式: 现场组装"
+    },
+    {
+      "id": "offer-packageSize",
+      "kind": "packaging",
+      "text": "packageSize: 590*248*251 cm"
+    },
+    {
+      "id": "offer-packageDimensions",
+      "kind": "packaging",
+      "text": "packageDimensions: {\"length_cm\": 590, \"width_cm\": 248, \"height_cm\": 251, \"unit\": \"cm\"}"
+    },
+    {
+      "id": "offer-weight_g",
+      "kind": "packaging",
+      "text": "weight_g: 2000000"
+    },
+    {
+      "id": "sku-_dimensions",
+      "kind": "packaging",
+      "text": "_dimensions: {\"length_cm\": 590, \"width_cm\": 248, \"height_cm\": 251, \"unit\": \"cm\"}"
+    },
+    {
+      "id": "sku-_weight_g",
+      "kind": "packaging",
+      "text": "_weight_g: 2000000"
+    },
+    {
+      "id": "image-gallery-1",
+      "kind": "image",
+      "asset_id": "gallery-1",
+      "text": "product image: https://cbu01.alicdn.com/img/ibank/O1CN01H6G1jT09tyI21stE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-gallery-2",
+      "kind": "image",
+      "asset_id": "gallery-2",
+      "text": "gallery image: https://cbu01.alicdn.com/img/ibank/O1CN01iE4VztQt0jG21stE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-gallery-3",
+      "kind": "image",
+      "asset_id": "gallery-3",
+      "text": "gallery image: https://cbu01.alicdn.com/img/ibank/O1CN01jntQEva2NlF21stE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-gallery-4",
+      "kind": "image",
+      "asset_id": "gallery-4",
+      "text": "gallery image: https://cbu01.alicdn.com/img/ibank/O1CN01wfBFAVEhEOD21stE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-gallery-5",
+      "kind": "image",
+      "asset_id": "gallery-5",
+      "text": "gallery image: https://cbu01.alicdn.com/img/ibank/O1CN01AJRAm5c3FaI21stE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-1",
+      "kind": "image",
+      "asset_id": "evidence-1",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01OBFF1lrqhxD1bRs9_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-2",
+      "kind": "image",
+      "asset_id": "evidence-2",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN013BecqCaGW8E1bRxM_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-3",
+      "kind": "image",
+      "asset_id": "evidence-3",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01OaNRZc9HoSE1bRy5_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-4",
+      "kind": "image",
+      "asset_id": "evidence-4",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01xHHwduMxHYE1bRwX_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-5",
+      "kind": "image",
+      "asset_id": "evidence-5",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01LPN2aG4GVvE1bRvG_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-6",
+      "kind": "image",
+      "asset_id": "evidence-6",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01KgJhwmJteSL1bRif_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-7",
+      "kind": "image",
+      "asset_id": "evidence-7",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01TPHw1ILkhaD1bRpV_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-8",
+      "kind": "image",
+      "asset_id": "evidence-8",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN011WaYg8QmsBF1bRog_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-9",
+      "kind": "image",
+      "asset_id": "evidence-9",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01okNHXgr83AH1bRzQ_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-10",
+      "kind": "image",
+      "asset_id": "evidence-10",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01s37Zoe204AOM7aoFz_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-11",
+      "kind": "image",
+      "asset_id": "evidence-11",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN013me62M204AOMFaD2F_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-12",
+      "kind": "image",
+      "asset_id": "evidence-12",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01KZqf4y204AOM7cxKE_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-13",
+      "kind": "image",
+      "asset_id": "evidence-13",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01huAAGb204AOMRtNg9_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-14",
+      "kind": "image",
+      "asset_id": "evidence-14",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN011ddEuY204AOH3XisH_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-15",
+      "kind": "image",
+      "asset_id": "evidence-15",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01cG35gU204AOLdIxwV_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-16",
+      "kind": "image",
+      "asset_id": "evidence-16",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01dcg42W204AOM7dxgX_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-17",
+      "kind": "image",
+      "asset_id": "evidence-17",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN019WVzkj204AOM7dctx_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-18",
+      "kind": "image",
+      "asset_id": "evidence-18",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01ZPihKT204AONLEBqQ_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-19",
+      "kind": "image",
+      "asset_id": "evidence-19",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN017HFDd6204AOMFZbcZ_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-20",
+      "kind": "image",
+      "asset_id": "evidence-20",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01DkWAbO204AOM3O05H_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-21",
+      "kind": "image",
+      "asset_id": "evidence-21",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01NnoWxL204AOM3OKsY_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-22",
+      "kind": "image",
+      "asset_id": "evidence-22",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01T6bRVXDIz5G1bRtg_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-23",
+      "kind": "image",
+      "asset_id": "evidence-23",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01M749jnXfubJ1bRxy_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-24",
+      "kind": "image",
+      "asset_id": "evidence-24",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01Pf4pXMlQZRL1bRtQ_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-25",
+      "kind": "image",
+      "asset_id": "evidence-25",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN016valfPm3zoC1bRuM_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-26",
+      "kind": "image",
+      "asset_id": "evidence-26",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01SO09Dd7PqVG1bRoh_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-27",
+      "kind": "image",
+      "asset_id": "evidence-27",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01eEFAEvBdoUD1bRon_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-28",
+      "kind": "image",
+      "asset_id": "evidence-28",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN011ZScmvDEAtF1bRwz_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-29",
+      "kind": "image",
+      "asset_id": "evidence-29",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01NxaUq0i8oWF1bS4e_!!2213086536795-0-cib.jpg"
+    },
+    {
+      "id": "image-evidence-30",
+      "kind": "image",
+      "asset_id": "evidence-30",
+      "text": "evidence image: https://cbu01.alicdn.com/img/ibank/O1CN01KpAxlhApUtB1bS1Y_!!2213086536795-0-cib.jpg"
+    }
+  ]
+}

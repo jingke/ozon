@@ -1,0 +1,877 @@
+{
+  "facts": [
+    {
+      "id": "f5",
+      "kind": "function",
+      "ru": "Установка: сборка на месте",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "安装方式: 现场组装",
+          "clause": "安装方式: 现场组装"
+        },
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "安装方式: 现场组装",
+          "clause": "安装方式: 现场组装"
+        }
+      ]
+    },
+    {
+      "id": "f7",
+      "kind": "benefit",
+      "ru": "Гарантийный срок: 15-20 лет",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "质保年限: 15-20",
+          "clause": "质保年限: 15-20"
+        }
+      ]
+    },
+    {
+      "id": "f16",
+      "kind": "identity",
+      "ru": "Бренд: Yitai",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "品牌: 亿泰",
+          "clause": "品牌: 亿泰"
+        }
+      ]
+    },
+    {
+      "id": "f28",
+      "kind": "detail",
+      "ru": "Установка: сборка на месте",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "安装方式: 现场组装",
+          "clause": "安装方式: 现场组装"
+        }
+      ]
+    },
+    {
+      "id": "f30",
+      "kind": "detail",
+      "ru": "Сертификация: ЕС CE",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "认证: 欧盟ce认证",
+          "clause": "认证: 欧盟ce认证"
+        }
+      ]
+    },
+    {
+      "id": "f31",
+      "kind": "detail",
+      "ru": "Гарантия: 15-20 лет",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "质保年限: 15-20",
+          "clause": "质保年限: 15-20"
+        }
+      ]
+    },
+    {
+      "id": "f33",
+      "kind": "identity",
+      "ru": "15 футов, двойное крыло",
+      "source_ids": [
+        "sku"
+      ],
+      "evidence": [
+        {
+          "source_id": "sku",
+          "mode": "text",
+          "quote": "15尺双翼",
+          "clause": "15尺双翼"
+        }
+      ]
+    },
+    {
+      "id": "f34",
+      "kind": "identity",
+      "ru": "Тип: Мобильный дом",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "种类: 活动房",
+          "clause": "种类: 活动房"
+        }
+      ]
+    },
+    {
+      "id": "f35",
+      "kind": "material",
+      "ru": "Материал: Цветная стальная панель",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "材质: 彩钢板",
+          "clause": "材质: 彩钢板"
+        }
+      ]
+    },
+    {
+      "id": "f41",
+      "kind": "identity",
+      "ru": "Тип: мобильный дом",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "种类: 活动房",
+          "clause": "种类: 活动房"
+        }
+      ]
+    },
+    {
+      "id": "f43",
+      "kind": "identity",
+      "ru": "Происхождение: Хэбэй",
+      "source_ids": [
+        "description"
+      ],
+      "evidence": [
+        {
+          "source_id": "description",
+          "mode": "text",
+          "quote": "产地/品牌: 河北",
+          "clause": "产地/品牌: 河北"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "kind": "hero",
+      "title": "Бренд: Yitai",
+      "lines": [],
+      "fact_ids": [
+        "f16"
+      ],
+      "asset_id": "gallery-1"
+    },
+    {
+      "kind": "detail",
+      "title": "Детали конструкции",
+      "lines": [
+        "Установка: сборка на месте"
+      ],
+      "fact_ids": [
+        "f28"
+      ],
+      "asset_id": "evidence-4"
+    },
+    {
+      "kind": "benefit",
+      "title": "Преимущества",
+      "lines": [
+        "Гарантийный срок: 15-20 лет"
+      ],
+      "fact_ids": [
+        "f7"
+      ],
+      "asset_id": "gallery-1"
+    },
+    {
+      "kind": "function",
+      "title": "Как это работает",
+      "lines": [
+        "Установка: сборка на месте"
+      ],
+      "fact_ids": [
+        "f5"
+      ],
+      "asset_id": "gallery-1"
+    }
+  ],
+  "omissions": [
+    {
+      "kind": "appearance",
+      "reason": "image-gallery-5: excerpt absent from cited source"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-1: failed source photo role review"
+    },
+    {
+      "kind": "identity",
+      "reason": "image-gallery-1: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "sku: failed translation review"
+    },
+    {
+      "kind": "material",
+      "reason": "description: failed translation review"
+    },
+    {
+      "kind": "role",
+      "reason": "discarded malformed proposed image role"
+    },
+    {
+      "kind": "identity",
+      "reason": "image-gallery-1: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "image-gallery-1: failed evidence review"
+    },
+    {
+      "kind": "material",
+      "reason": "image-evidence-4: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-4: failed evidence review"
+    },
+    {
+      "kind": "function",
+      "reason": "image-evidence-4: failed evidence review"
+    },
+    {
+      "kind": "function",
+      "reason": "image-evidence-5: failed evidence review"
+    },
+    {
+      "kind": "appearance",
+      "reason": "image-gallery-1: excerpt absent from cited source"
+    },
+    {
+      "kind": "scene",
+      "reason": "image-evidence-9: excerpt absent from cited source"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-11: failed source photo role review"
+    },
+    {
+      "kind": "identity",
+      "reason": "image-gallery-1: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "image-evidence-10: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-11: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-11: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "description: failed translation review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "description: failed translation review"
+    },
+    {
+      "kind": "product",
+      "reason": "evidence-14: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-15: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-16: failed source photo role review"
+    },
+    {
+      "kind": "material",
+      "reason": "image-evidence-15: failed evidence review"
+    },
+    {
+      "kind": "function",
+      "reason": "image-evidence-13: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-13: failed evidence review"
+    },
+    {
+      "kind": "detail",
+      "reason": "image-evidence-14: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-16: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "sku: failed translation review"
+    },
+    {
+      "kind": "fact",
+      "reason": "discarded fact citing an unknown source"
+    },
+    {
+      "kind": "fact",
+      "reason": "discarded fact citing an unknown source"
+    },
+    {
+      "kind": "fact",
+      "reason": "discarded fact citing an unknown source"
+    },
+    {
+      "kind": "fact",
+      "reason": "discarded fact citing an unknown source"
+    },
+    {
+      "kind": "dimensions",
+      "reason": "offer-packageSize: packaging evidence refers to a different object"
+    },
+    {
+      "kind": "dimensions",
+      "reason": "offer-weight_g: packaging evidence refers to a different object"
+    },
+    {
+      "kind": "fact",
+      "reason": "discarded fact citing an unknown source"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-17: failed source photo role review"
+    },
+    {
+      "kind": "scene",
+      "reason": "evidence-19: failed source photo role review"
+    },
+    {
+      "kind": "function",
+      "reason": "title: numerical claim absent from excerpt"
+    },
+    {
+      "kind": "appearance",
+      "reason": "image-gallery-1: excerpt absent from cited source"
+    },
+    {
+      "kind": "detail",
+      "reason": "image-gallery-1: excerpt absent from cited source"
+    },
+    {
+      "kind": "scene",
+      "reason": "evidence-24: failed source photo role review"
+    },
+    {
+      "kind": "scene",
+      "reason": "evidence-25: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-26: failed source photo role review"
+    },
+    {
+      "kind": "appearance",
+      "reason": "image-gallery-1: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-24: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-25: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-22: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "sku: failed translation review"
+    },
+    {
+      "kind": "appearance",
+      "reason": "image-evidence-29: numerical claim absent from excerpt"
+    },
+    {
+      "kind": "scene",
+      "reason": "evidence-27: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-28: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-29: failed source photo role review"
+    },
+    {
+      "kind": "detail",
+      "reason": "evidence-30: failed source photo role review"
+    },
+    {
+      "kind": "material",
+      "reason": "image-evidence-29: failed evidence review"
+    },
+    {
+      "kind": "material",
+      "reason": "image-evidence-29: failed evidence review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "image-evidence-28: failed evidence review"
+    },
+    {
+      "kind": "identity",
+      "reason": "sku: failed translation review"
+    },
+    {
+      "kind": "benefit",
+      "reason": "Conflicting sources: description"
+    },
+    {
+      "kind": "identity",
+      "reason": "Conflicting sources: sku, description"
+    },
+    {
+      "kind": "dimensions",
+      "reason": "Missing confirmed facts or matching selected-SKU photo"
+    },
+    {
+      "kind": "scene",
+      "reason": "Missing confirmed facts or matching selected-SKU photo"
+    }
+  ],
+  "asset_roles": {
+    "gallery-5": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Identical window and door arrangement on the expandable container structure",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/5547799b22e0503684f241e2523da3b7123fc2449f965851e379787f4464ffc9.json",
+      "report_sha256": "b43db25f11beb4c98677cd3bbdcb7943ac204a6bd28e9bb7c1a7dc91124eec9a",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "gallery-5",
+        "purpose": "role:product",
+        "statement": "Full view of grey container house on white background matching SKU visual description",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "1edc475d7807d9dfacddfa4a2d1aa20c82c61ebc0639747e7b410e23e2901747"
+      },
+      "asset_id": "gallery-5",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "product",
+      "verified": true,
+      "proposed_basis": "Full view of grey container house on white background matching SKU visual description"
+    },
+    "evidence-4": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Identical window and door arrangement on the expandable container unit",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/1a57bf74b52b60433885c7ad784225319668dd38bb47df1956608c16598e143e.json",
+      "report_sha256": "04a71f1ed986a87dded72668ec7f4c085f0840912a3c328116d6c38718a51eca",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-4",
+        "purpose": "role:detail",
+        "statement": "Specification table listing material, lifespan, and usage for the three-in-one double-wing house",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "badc1ccf5bd8b5ae1b267d0b8dfa2ad3266a76b7a0029be0bbb97e85716dcf9f"
+      },
+      "asset_id": "evidence-4",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "detail",
+      "verified": true,
+      "proposed_basis": "Specification table listing material, lifespan, and usage for the three-in-one double-wing house"
+    },
+    "evidence-7": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Identical window arrangement, door grid pattern, and black frame structure on the expandable container house",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/2990469113046134b6051b2eee20fb8a38c200794bbd0f789fd32b3f6f6d023a.json",
+      "report_sha256": "10f4c6ad60f6ecee3e82fa95b071345ed502427147da46e3b38ec5f7afb111d6",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-7",
+        "purpose": "role:scene",
+        "statement": "House placed on grass with camping furniture",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "1be231f437538472d2733e24a7a72a16e1eabbbc17a40625183d59aa430bdbd6"
+      },
+      "asset_id": "evidence-7",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "scene",
+      "verified": true,
+      "proposed_basis": "House placed on grass with camping furniture"
+    },
+    "evidence-8": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "identical window and door arrangement on expandable container house situated on construction site",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/f204b85c1c0a3d1bd14d9be521e5c38cef3a592bb809f9b09a8462f72edf8132.json",
+      "report_sha256": "27da8e7f197b26bfdcfbd8fb105e0dc94aaa51bf58d568eaa8bd9f358372fbbc",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-8",
+        "purpose": "role:scene",
+        "statement": "House at construction site with workers",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "de6af1f59663ebe5babd51cb6c03f574b81d3b980393cc3492e693f7f3308f55"
+      },
+      "asset_id": "evidence-8",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "scene",
+      "verified": true,
+      "proposed_basis": "House at construction site with workers"
+    },
+    "evidence-9": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "identical window layout, door grid, and black frame structure",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/6faa0b99d5f23fbbce94b65ad00904289bb631308c6e322ca8cdc9cec52648d4.json",
+      "report_sha256": "9d48755203f0cb09fa6c946fdd2eb336d11eec4cfa4a2b5c114ef409c27830b8",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-9",
+        "purpose": "role:detail",
+        "statement": "Top: indoor showroom view; Bottom: rain test view",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "6c28d6d319955fb6cbb3061e7c1de5adefc060e09f09daf68ed178dec76041c8"
+      },
+      "asset_id": "evidence-9",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "detail",
+      "verified": true,
+      "proposed_basis": "Top: indoor showroom view; Bottom: rain test view"
+    },
+    "evidence-10": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "identical double-wing expandable container house structure and window layout",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/aa656c9e23459b986e6bbcf28f64eb160c16f544717812e802970f6308fe6390.json",
+      "report_sha256": "cb996b5e2eb1dcb6001c2b8dfdc86c791843f640c9cb2730acbea63b45cd275c",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-10",
+        "purpose": "role:product",
+        "statement": "Full product view with marketing text",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "9fdf49480bdea7fb2b3865c920b7bb45de5b38525880fa7dcc5154f8ffd3a6e6"
+      },
+      "asset_id": "evidence-10",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "product",
+      "verified": true,
+      "proposed_basis": "Full product view with marketing text"
+    },
+    "evidence-13": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Identical black steel folding frame structure and manufacturer branding (Yitai)",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/bac2333b66a67e7457f9de9e87b8079109caf6f9ce35e3f67c07dfb8b0043b81.json",
+      "report_sha256": "c78362e6bdd455be5f7b62c907fa67393a6b228638a97bf836342217e3952e90",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-13",
+        "purpose": "role:product",
+        "statement": "Full view of wood-finish expanded house with interior shot",
+        "region": "",
+        "transcription": "",
+        "sku_label": null,
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "7e2f798d8fdad41f7a79df6905b113abfac46ae783fcea32c2c32cc5eab7a9da"
+      },
+      "asset_id": "evidence-13",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "product",
+      "verified": true,
+      "proposed_basis": "Full view of wood-finish expanded house with interior shot"
+    },
+    "evidence-18": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Matching black steel frame structure and manufacturer branding",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/ea686f82479dc22c0ac5c9d462d44e92ccebaf5a763b494039188b88678859b7.json",
+      "report_sha256": "697c6f59b077cbb5553b81fac84893feab8f4bad09795cb47a089a0ec3bec94d",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-18",
+        "purpose": "role:detail",
+        "statement": "Interior view showing walls, floor, and ceiling",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "25f78cda328e6e74c5a678c5be175ee9ec27b600965ed9fd0871da26480ece35"
+      },
+      "asset_id": "evidence-18",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "detail",
+      "verified": true,
+      "proposed_basis": "Interior view showing walls, floor, and ceiling"
+    },
+    "evidence-20": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Manufacturer watermark 'Yitai' and matching steel frame structure",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/cd738beae473d4f10911f80981398d22031748e73a5899c84cbaf125f3d55d98.json",
+      "report_sha256": "f507bc0089c14e018072282b19c6b33b196d71d78685f01c27428c1030efa724",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-20",
+        "purpose": "role:detail",
+        "statement": "Close-up of steel frame structure and window mechanism",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "63fcb15a315ce998c8803b15a01ffbee53a71f7ef5019cb6040f167a3931657e"
+      },
+      "asset_id": "evidence-20",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "detail",
+      "verified": true,
+      "proposed_basis": "Close-up of steel frame structure and window mechanism"
+    },
+    "evidence-21": {
+      "matched": true,
+      "product": true,
+      "supported": true,
+      "basis": "Wall panel thickness detail",
+      "transcription": "",
+      "model": "Qwen/Qwen3.5-397B-A17B",
+      "report_file": "source-visual-evidence/2da26d29004b7b07130a87b85d0ce11973103d91da9db171362f4ac7cb5169a2.json",
+      "report_sha256": "d861bdac39c82b9c67fef28d96e1eba4c26847403d00385f1df77996e0269f9b",
+      "readable": true,
+      "reader": "vision_llm",
+      "protocol": "vision-source-v1",
+      "sku_label": null,
+      "binding": {
+        "endpoint": "https://api-inference.modelscope.cn/v1",
+        "model": "Qwen/Qwen3.5-397B-A17B",
+        "protocol": "vision-source-v1",
+        "sku": {
+          "id": "6061991380264",
+          "name": "15尺双翼"
+        },
+        "anchor_id": "gallery-1",
+        "asset_id": "evidence-21",
+        "purpose": "role:detail",
+        "statement": "Close-up of wall panel thickness and container shipping",
+        "region": "",
+        "transcription": "",
+        "sku_label": "15尺双翼",
+        "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+        "source": "a8cc25ef59e943b8279a379af50de7aafc58c91b1be30283100d3d02e4520ab4"
+      },
+      "asset_id": "evidence-21",
+      "anchor_id": "gallery-1",
+      "selected_sku": true,
+      "object": "product",
+      "role": "detail",
+      "verified": true,
+      "proposed_basis": "Close-up of wall panel thickness and container shipping"
+    }
+  },
+  "reasoning_model": "Qwen/Qwen3.5-397B-A17B"
+}

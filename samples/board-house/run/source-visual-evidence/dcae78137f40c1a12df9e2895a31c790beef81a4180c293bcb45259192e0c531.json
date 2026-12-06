@@ -1,0 +1,31 @@
+{
+  "fingerprint": "dcae78137f40c1a12df9e2895a31c790beef81a4180c293bcb45259192e0c531",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-7",
+    "purpose": "role:scene",
+    "statement": "House situated on grass with camping tents nearby",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "1be231f437538472d2733e24a7a72a16e1eabbbc17a40625183d59aa430bdbd6"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "identical window and door layout on expandable container house",
+    "label": "",
+    "clause": ""
+  }
+}

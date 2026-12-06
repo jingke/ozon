@@ -1,0 +1,31 @@
+{
+  "fingerprint": "e568311a885dfeafa01b39a9ae2ce2fe6d29f2e878342986aba7ad5a914c8147",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-5",
+    "purpose": "role:detail",
+    "statement": "Diagram showing installation steps and time claim for the expandable house",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "d9d668c1796e556d9907e8735eeb6cf82ba24cdafb82e767e6053ef924afe1af"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "no",
+    "basis": "Yitai manufacturer watermark and expandable house mechanism match, but image is a schematic diagram not a real feature close-up",
+    "label": "",
+    "clause": ""
+  }
+}

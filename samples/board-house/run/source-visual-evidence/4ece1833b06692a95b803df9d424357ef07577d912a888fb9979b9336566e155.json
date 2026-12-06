@@ -1,0 +1,31 @@
+{
+  "fingerprint": "4ece1833b06692a95b803df9d424357ef07577d912a888fb9979b9336566e155",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-11",
+    "purpose": "ocr",
+    "statement": "防水防潮 / Водонепроницаемость и влагостойкость",
+    "region": "top middle icon",
+    "transcription": "防水防潮",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "caf0b093862bef8dcf1a1075a8ccde6967a73c521765f09e0ead7cad28fe7227"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "yes",
+    "basis": "Visible text 'PLASTIC LIQUOR DISPENSER' contradicts container house SKU",
+    "label": "",
+    "clause": ""
+  }
+}

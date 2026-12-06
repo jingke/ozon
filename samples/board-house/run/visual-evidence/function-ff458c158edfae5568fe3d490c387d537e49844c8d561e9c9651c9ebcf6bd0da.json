@@ -1,0 +1,20 @@
+{
+  "fingerprint": "ff458c158edfae5568fe3d490c387d537e49844c8d561e9c9651c9ebcf6bd0da",
+  "kind": "function",
+  "model": "k3.1-pro",
+  "protocol": "vision-verdict-v1",
+  "checks": {
+    "product": "pass",
+    "copy": "pass",
+    "layout": "pass"
+  },
+  "observations": {
+    "left": "Light-grey/white expandable prefab house with black structural trim, a glazed white door and four visible window units. Visible Chinese markings include “外贸报价总失败?”, “三合一移动”, “双翼拓展房” and “21年工厂助你拿单!”.",
+    "right": "The same house, colours, configuration and markings, with an added legible Russian caption panel reading “Как это работает” and “Установка: сборка на месте”. No visible product difference.",
+    "issues": ""
+  },
+  "caption": [
+    "Как это работает",
+    "Установка: сборка на месте"
+  ]
+}

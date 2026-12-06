@@ -1,0 +1,31 @@
+{
+  "fingerprint": "de2ae2b82d4f98531262584057d1af9b91a87e46005af363b0fc4f748f02174e",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-9",
+    "purpose": "role:product",
+    "statement": "Top: Indoor showroom view; Bottom: Outdoor rainy view matching gallery-1",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "6c28d6d319955fb6cbb3061e7c1de5adefc060e09f09daf68ed178dec76041c8"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "identical window/door layout and black frame structure",
+    "label": "",
+    "clause": ""
+  }
+}

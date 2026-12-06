@@ -1,0 +1,31 @@
+{
+  "fingerprint": "4a1bdb6c828150639e7fc660951ba8a657b7ab56b77e911db9cac23b9138d78e",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-17",
+    "purpose": "role:detail",
+    "statement": "Diagram labeling frame, windows, walls, and doors",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "01ec87a832206c42852dc1e85682da4a37db64271f18212c2865332c7d66e420"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "no",
+    "basis": "different window and door configurations",
+    "label": "",
+    "clause": ""
+  }
+}

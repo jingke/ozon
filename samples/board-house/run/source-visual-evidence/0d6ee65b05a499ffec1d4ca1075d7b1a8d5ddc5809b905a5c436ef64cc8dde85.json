@@ -1,0 +1,31 @@
+{
+  "fingerprint": "0d6ee65b05a499ffec1d4ca1075d7b1a8d5ddc5809b905a5c436ef64cc8dde85",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "gallery-2",
+    "purpose": "role:detail",
+    "statement": "Фотографии производства и завода бренда Yitai",
+    "region": "",
+    "transcription": "",
+    "sku_label": null,
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "778bbb21f936dfd1e0da9d2be684b4be31d20883feca584204db860105065bbe"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "package",
+    "support": "no",
+    "basis": "Source is a factory advertisement collage lacking the specific grey/black expandable house features",
+    "label": "",
+    "clause": ""
+  }
+}

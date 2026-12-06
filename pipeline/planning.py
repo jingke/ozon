@@ -133,18 +133,22 @@ def _model_json(instruction, context, images):
     from .llm import chat
 
     call_kind = {EXTRACT: "extract", TEXT_AUDIT: "text_audit"}.get(instruction, "chat")
-    response = chat(instruction + "\nINPUT\n" + context, images=images, system=SYSTEM,
-                    call_kind=call_kind, instruction_template=instruction)
-    text = response.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)
-    try:
-        result = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError("Invalid JSON in planning response") from exc
-    if not isinstance(result, dict):
-        raise ValueError("Expected a planning JSON object")
-    return result
+    prompt = instruction + "\nINPUT\n" + context
+    for attempt in range(3):
+        response = chat(prompt, images=images, system=SYSTEM,
+                        call_kind=call_kind, instruction_template=instruction)
+        text = response.strip()
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)
+        try:
+            result = json.loads(text)
+        except json.JSONDecodeError:
+            result = None
+        if isinstance(result, dict):
+            return result
+        # A weaker model occasionally explains instead of answering; ask again, more strictly.
+        prompt = (instruction + "\nReturn one JSON object only, with no prose or code fence.\nINPUT\n" + context)
+    raise ValueError("Invalid JSON in planning response")
 
 
 EXTRACT = """Inspect this batch of real photographs and the selected SKU's source records. JSON only:
@@ -288,9 +292,9 @@ def _audit_text(batch, context):
              "candidates": candidates}
     approved = _model_json(TEXT_AUDIT, json.dumps(query, ensure_ascii=False), []).get("approved")
     ids = {f["id"] for f in candidates}
-    if not isinstance(approved, list) or any(not isinstance(i, str) or i not in ids for i in approved):
-        raise ValueError("Invalid text verification response")
-    return set(approved)
+    if not isinstance(approved, list):
+        return set()
+    return {i for i in approved if isinstance(i, str) and i in ids}
 
 
 def _audit_source(root, assets, sku, anchor, aid, label, purpose, statement, *, region="", transcription=""):
@@ -426,19 +430,29 @@ def _candidates(product, sources, assets, root, mode, omissions):
                 raise ValueError("Planning response requires facts and cards lists")
             suggestions.extend(output["cards"])
             roles = output.get("asset_roles", [])
-            if not isinstance(roles, list) or any(
-                not isinstance(r, dict) or r.get("asset_id") not in ids
-                or r.get("role") not in {"product","detail","scene"} or not isinstance(r.get("basis"), str)
-                or not r["basis"].strip() or not isinstance(r.get("sku_label", ""), (str, type(None))) for r in roles
-            ):
-                raise ValueError("Invalid proposed image role")
+            if not isinstance(roles, list):
+                raise ValueError("Planning response requires an asset_roles list")
+            # A weaker model can emit a malformed role row; drop it instead of failing the whole plan.
+            valid = []
+            for row in roles:
+                ok = (isinstance(row, dict) and row.get("asset_id") in ids
+                      and row.get("role") in {"product", "detail", "scene"}
+                      and isinstance(row.get("basis"), str) and row["basis"].strip()
+                      and isinstance(row.get("sku_label", ""), (str, type(None))))
+                if ok:
+                    valid.append(row)
+                else:
+                    omissions.append({"kind": "role", "reason": "discarded malformed proposed image role"})
+            roles = valid
             batch = []
             for row in output["facts"]:
                 if not isinstance(row, dict) or row.get("source_id") not in sources:
-                    raise ValueError("Model cited an unknown source")
+                    omissions.append({"kind": "fact", "reason": "discarded fact citing an unknown source"})
+                    continue
                 source = sources[row["source_id"]]
                 if source.get("asset_id") and source["asset_id"] not in ids:
-                    raise ValueError("Model cited an image outside the inspected batch")
+                    omissions.append({"kind": "fact", "reason": "discarded fact citing an image outside the inspected batch"})
+                    continue
                 prior = covered.get(row.get("kind"), [])
                 if source.get("ru") or _already_reviewed(row, prior):
                     continue
@@ -474,13 +488,11 @@ def _reconcile(candidates, omissions):
 def _suggestions(rows, assets, sources):
     result = {}
     for row in rows:
-        if not isinstance(row, dict) or row.get("kind") not in CARD_RULES:
-            raise ValueError("Unknown model card kind")
-        if row.get("asset_id") not in assets:
-            raise ValueError("Unknown model card asset")
-        ids = row.get("source_ids")
-        if not isinstance(ids, list) or any(i not in sources for i in ids):
-            raise ValueError("Unknown model card sources")
+        if (not isinstance(row, dict) or row.get("kind") not in CARD_RULES
+                or row.get("asset_id") not in assets
+                or not isinstance(row.get("source_ids"), list)
+                or any(i not in sources for i in row["source_ids"])):
+            continue  # A weaker model can suggest an unusable card; the rule-based planner compensates.
         result[row["kind"]] = row
     return result
 

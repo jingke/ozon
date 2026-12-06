@@ -14,6 +14,7 @@ import httpx
 from PIL import Image, UnidentifiedImageError
 
 from .storage import write_bytes
+from .tracing import timing_span
 
 
 _MAX_BYTES = 24 * 1024 * 1024
@@ -58,6 +59,7 @@ def _web_url(value):
     return url
 
 
+@timing_span("product.download")
 def _download(url, source_url):
     origin = httpx.URL(source_url)
     current = httpx.URL(_web_url(url))
@@ -99,6 +101,7 @@ def _download(url, source_url):
     raise ValueError(f'Too many redirects fetching {url}')
 
 
+@timing_span("product.decode_store")
 def _store_image(data, asset_dir, asset_id):
     try:
         with Image.open(io.BytesIO(data)) as image:

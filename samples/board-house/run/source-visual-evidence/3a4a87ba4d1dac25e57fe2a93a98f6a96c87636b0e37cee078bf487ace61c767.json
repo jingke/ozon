@@ -1,0 +1,31 @@
+{
+  "fingerprint": "3a4a87ba4d1dac25e57fe2a93a98f6a96c87636b0e37cee078bf487ace61c767",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-13",
+    "purpose": "ocr",
+    "statement": "空间翻倍 (双翼一键展开，室内面积瞬间扩大) / Увеличение пространства вдвое (раскладывание одним нажатием)",
+    "region": "center text",
+    "transcription": "空间翻倍 (双翼一键展开，室内面积瞬间扩大)",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "7e2f798d8fdad41f7a79df6905b113abfac46ae783fcea32c2c32cc5eab7a9da"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "yes",
+    "basis": "Exterior finish and window configuration differ (grey panel vs wood grain/glass wall)",
+    "label": "",
+    "clause": ""
+  }
+}

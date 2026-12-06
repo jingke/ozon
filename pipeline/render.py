@@ -9,6 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .storage import write_bytes
+from .tracing import annotate, timing_span
 
 
 WIDTH, HEIGHT = 900, 1200
@@ -157,9 +158,11 @@ def _photo(source, size):
     return ImageOps.contain(image, size, Image.Resampling.LANCZOS), color
 
 
+@timing_span("render.typeset")
 def render_card(card: dict, image_path: Path, target: Path, *, cloud=False, review_layout=False) -> dict:
     """Render one 3:4 PNG and report its image bounds and measured glyph bounds in pixels."""
     kind = card.get('kind')
+    annotate(metadata={"kind": kind, "card_kind": kind})
     if kind not in STYLES:
         raise ValueError(f'Unknown card kind: {kind}')
     title, lines = card.get('title'), card.get('lines', [])

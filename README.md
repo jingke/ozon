@@ -25,9 +25,43 @@ Windows PowerShell 可用 `.venv\Scripts\Activate.ps1` 激活环境。俄语排�
 
 ## 使用模型理解商品与生成图片
 
-将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://www.nervgate.com/v1`，客户端通过流式 `/responses` 调用 `gpt-6.2-astra`。Key 需要拥有该型号的权限。`REASONING_MODEL` 可留空，也可填写精确型号 `gpt-6.2-astra`。[推理客户端](pipeline/llm.py)
+将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://api.kimi.com/coding/v1`，客户端按 OpenAI 兼容的 Chat Completions 流式调用 `k3.1-pro`，并支持图片输入。改回 NervGate 时把地址换回 `https://www.nervgate.com/v1`、型号换为 `gpt-6.2-astra` 即可（该地址默认使用 Responses 协议），也可用 `REASONING_API` 显式指定 `chat` 或 `responses`。[推理客户端](pipeline/llm.py)
 
-`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。若同一个 Key 同时拥有推理型号和生图权限，可将它分别填入两个变量。`IMAGE_MODEL` 用于选择商品原图生成模型，默认 `GPT-Image-2.5-Flare`。来源图片和成图的视觉核验固定使用 `GPT-Image-2.5-Flare`。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。若同一个 Key 同时拥有推理型号和生图权限，可将它分别填入两个变量。`IMAGE_MODEL` 必填，指定生成商品原图与视觉核验所用的模型；`REVIEW_IMAGE_MODEL` 可单独指定核验模型，缺省沿用 `IMAGE_MODEL`。代码不内置任何模型名。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+
+
+### 复核后端与免费模型的质量补偿
+
+`REVIEW_PROVIDER` 选择视觉复核方式：`image`（生图模型输出带文字的审计回执，再本地 OCR）或 `vision`（推理模型直接比对两张图并返回 JSON 判定）。免费生图模型写不好回执文字，推荐 `vision`，它同时让 `--review-retries` 的自动修正（不合格改回原素材、重排版面）真正生效。视觉复核回执以 JSON 存于 `visual-evidence/`，同样按摘要绑定与复用。
+
+针对免费模型的三个已知短板，`modelscope` 适配器提供：
+
+- `IMAGE_CANDIDATES`（默认 1）：同一提示词生成多张候选，按清晰度与对比度挑最优；空白帧自动换 seed 重试（`IMAGE_BLANK_RETRIES`），仍失败则报错提示改用 `--photo-for`。
+- `IMAGE_NEGATIVE_PROMPT`：默认排除空白、纯色、水印等画面。
+- `IMAGE_COMPOSITE_KINDS` + `COMPOSITE_BG_MODEL`：列出需要保真的卡（如 `hero`），改为「免费模型生成空背景 + 供应商原图抠图合成」，商品像素来自真实照片；抠图置信度不足时自动回退到编辑模型。
+
+### 免费生图（ModelScope）
+
+魔搭 API-Inference 提供免费的参考图生图额度，无需付费 Key。注册 [ModelScope](https://modelscope.cn) 并绑定已实名的阿里云账号后，创建 Access Token，在 `.env` 中切换：
+
+```bash
+IMAGE_PROVIDER=modelscope
+IMAGE_BASE_URL=https://api-inference.modelscope.cn/v1
+MODELSCOPE_API_KEY=ms-...
+```
+
+`IMAGE_MODEL` 必须填该提供方支持的型号（魔搭示例 `Qwen/Qwen-Image-Edit`；切回 NervGate 时改为 `GPT-Image-2.5-Flare`）。生图任务为异步两段式，程序按 `state.json` 中的任务编号恢复。免费池排队时间不可预测（实测 1 分钟到 15 分钟以上），超时后用同一输出目录重跑即可继续；已交付的成图按摘要缓存，不会重复提交。参考图以 data URL 提交，若上游拒绝则需先把图片放到可公开访问的地址。[生图适配器](pipeline/modelscope.py) · [提供方选择](pipeline/imagegen.py)
+
+纯文生图还可用 Pollinations 免费匿名接口（无需 Key，不支持参考图）：`IMAGE_PROVIDER=pollinations`。
+
+### 中文本地化（去掉中文横幅、公司名与产地）
+
+免费模型会把供应商图里的中文营销字（`外贸报价总失败?`、`选亿泰拿好价`、`1688`、`Made in China` 等）复现到成图。`pipeline/localize.py` 在排版前清洗照片：
+
+- 用 macOS Vision OCR（`pipeline/read_boxes.swift`，本地离线、约 1 秒/张）找出中文与市场标记的文字框，覆盖为周边底色；覆盖后再次 OCR，残留中文继续覆盖。
+- 推理模型可用时，先按卡片用途请它给出俄文替换文案（`translate`）或判定删除（`remove`），覆盖后按框自适配字号排版西里尔文字。
+- 送图给生成模型前也会先清洗参考图，避免成图继承中文版面；提示词同时要求成图只允许俄文字母。
+- `IMAGE_LOCALIZE=0` 关闭（默认开启，仅非 NervGate 提供方生效）。OCR 结果与清洗结果按摘要缓存在输出目录 `.state/` 下，可断点续跑。[本地化模块](pipeline/localize.py) · [整图 OCR](pipeline/read_boxes.swift)
 
 验证推理服务的文字和图片输入。
 
@@ -114,6 +148,70 @@ python -m pipeline run --trace --input samples/wpt-red/input/collector.json \
 | 一张图是否重新请求了模型？ | `nervgate.image` 的用途区分成图、来源核验和最终复核，`operation_mode` 标明首次提交、恢复查询或缓存命中。`operation_request_count` 记录本次提交和轮询次数，`http_status` 可用于区分 401 鉴权错误和 429 限流。结果通过链接交付时，`download_http_status` 单独记录下载响应。 |
 
 Trace 仅上传结构化诊断字段。详细观察和修正前后的图片可按 SKU 和卡片类型在本地 `visual-review.json`、`review-retries.json` 中核对。[追踪实现](pipeline/tracing.py) · [LangGraph 节点](pipeline/run.py)
+
+## 本地性能基线
+
+`run` 和 `review` 可用 `--timing` 将结构化计时写入 JSONL，不需要启动 Langfuse；`--no-trace` 只关闭 Langfuse，不会关闭本地计时。计时文件应放在商品输出目录之外，避免新输出目录的所有权检查拒绝运行。
+
+```bash
+python -m pipeline run \
+  --input samples/wpt-red/input/collector.json \
+  --sku 5101809700294 --evidence samples/wpt-red/input/evidence.json \
+  --analysis evidence --renderer local --out outputs/wpt-perf \
+  --no-trace --timing outputs/perf/wpt-first.jsonl
+```
+
+同一输出目录重跑时使用另一个计时文件，即可对比 product、plan 和云端原图的 `cache_status`。每条记录包含 `run_id`、`archive_id`、`span_id`、`parent_span_id`、UTC 开始时间、耗时和固定诊断属性；`ozon.run`／`ozon.review` 是本次调用的根 span。文件采用追加写，多次运行共享一个文件时按 `run_id` 区分。
+
+可用 `--timing-metadata` 传入非敏感实验元数据 JSON，例如 `{"sample_id":"wpt-local","cache_state":"cold"}`。允许字段包括样例、A/B 变体、缓存快照和代码版本；提示词、URL、密钥、图片内容和异常文本不会写入计时文件，异常只记录类型。计时写入失败只产生告警，不改变业务结果。
+
+### 交错 A/B 测量
+
+`scripts/perf_ab.py` 用独立子进程串行执行 ABBA 区块，避免两个变体互相争抢 provider 额度。仓库附带的 [本地场景](samples/perf-ab-local.json) 使用相同的本地渲染命令验证工具链，不产生云端请求，也不代表两种实现存在性能差异：
+
+```bash
+.venv/bin/python scripts/perf_ab.py run \
+  --scenario samples/perf-ab-local.json --output outputs/perf-ab-smoke
+.venv/bin/python scripts/perf_ab.py summarize --input outputs/perf-ab-smoke
+```
+
+实际比较时，让 `a.cwd`、`b.cwd` 分别指向基线和候选工作副本，并固定模型、依赖、输入和缓存快照。`pilot` 与 `repetitions` 均表示 ABBA 区块数；正式汇总只统计 repetitions，pilot 单独报告。`raw.json` 保存每次命令、commit/dirty、返回码、总墙钟和计时路径，`summary.json` 报告 P50／P95、失败数及计时中的请求和错误聚合。
+
+场景中的 `{output}`、`{timing}` 会替换为每轮独立路径；可选 `snapshot` 在每轮运行前恢复目录。冷运行含 `nervgate`／`review` 或场景显式 `paid=true` 时，必须额外指定 `--allow-paid`。关键词检查只是保守防线，不能证明命令免费；任何可能产生新云端 operation 的场景都应显式标记 `paid=true`。工具不会删除 operation、切换分支或自动重试付费请求。
+
+### 快照与缓存命中审计
+
+`scripts/cache_audit.py` 是完全离线的清单与协议校验工具，不启动 pipeline、不访问网络。`freeze` 为快照中的全部普通文件和目录生成确定性 SHA-256 清单，空文件和空目录也会记录；符号链接和特殊文件会被拒绝。清单输出必须位于快照之外：
+
+```bash
+.venv/bin/python scripts/cache_audit.py freeze \
+  --root path/to/snapshot --output path/to/snapshot-manifest.json
+.venv/bin/python scripts/cache_audit.py verify \
+  --root path/to/restored-snapshot --manifest path/to/snapshot-manifest.json
+```
+
+`verify` 比较缺失、额外、类型变化、大小和摘要差异。内容不一致退出 1，路径、schema 或 I/O 输入错误退出 2。相同内容的不同副本不记录绝对路径、mtime 或权限，因此可得到相同清单摘要。
+
+`audit` 从 `perf_ab.py` 的 `raw.json` 和每轮原始 timing JSONL 严格提取实际命中向量，不从 P50、HTTP 为 0 或文件是否存在反推缓存状态。仓库附带的 [本地预期向量](samples/cache-audit-expected-local.json) 可审计上述无付费 ABBA 冒烟：
+
+```bash
+.venv/bin/python scripts/cache_audit.py audit \
+  --raw outputs/perf-ab-smoke/raw.json \
+  --expected samples/cache-audit-expected-local.json \
+  --output outputs/perf-ab-smoke/cache-audit.json
+```
+
+预期文件的 `variants.a`／`variants.b` 分别声明 `product`、`plan`、`cloud_originals` 和 `final_reviews`；卡片映射可用 `*` 设置默认值，再用具体卡片覆盖。状态含义如下：
+
+| 状态 | 含义 |
+| --- | --- |
+| `hit` | 对应高层结果缓存命中。最终复核仅指有效且可读的回执直接复用。 |
+| `miss` | 对应高层结果缓存未命中。归档回执或已交付 operation 的本地重读仍为 miss，即使本次没有 HTTP。 |
+| `not_applicable` | 该路径不适用于本轮，例如本地排版卡的云端原图、未请求视觉复核时的 final review。 |
+
+预期 hit／miss 但没有观察、出现未声明卡片、状态冲突、坏 JSONL、缺失根 span 或共享歧义 timing 都会使协议审计失败。报告的 `ok` 只表示缓存证据完整且符合预期，`healthy` 另表示子进程成功且没有错误 span；性能样本必须同时检查二者。
+
+当前 `audit` 是**事后校验**：它能证明当前磁盘上的快照和 timing 与清单、预期一致，但不能追溯证明历史每轮启动前快照未被替换。真实 pilot 前仍须逐轮执行 `verify`；将清单验证、恢复后验证和 timing 摘要绑定到 `perf_ab.py` 启动前流程是独立的后续集成工作。
 
 ## 换成自己的 1688 商品
 

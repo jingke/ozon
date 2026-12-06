@@ -1,0 +1,31 @@
+{
+  "fingerprint": "2ce97c2ea7c1ad3e830c0e566fb37d560f3ce3bcbab608e5b0c86df691d98d27",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-16",
+    "purpose": "ocr",
+    "statement": "折叠发货 运输超省钱 / Отправка в сложенном виде, экономия на транспортировке",
+    "region": "top headline",
+    "transcription": "折叠发货 运输超省钱",
+    "sku_label": null,
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "67b85b56609cc51e8263b4e9b91fa2e5da9ea9759444cbf0c73ad2b7803f8624"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "yes",
+    "basis": "Text 'FOLDING HOUSE' and '折叠发货' indicates a folding mechanism, distinct from the reference 'Double-wing expansion house'",
+    "label": "",
+    "clause": ""
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fingerprint": "4791c1aa5321def3848ddb81975a8702f20b7ddc71ea602d32a06d6b5f7a6d31",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-10",
+    "purpose": "ocr",
+    "statement": "河北亿泰金属制品有限公司 / Производитель: Hebei Yitai Metal Products Co., Ltd.",
+    "region": "Top left and bottom right text",
+    "transcription": "河北亿泰金属制品有限公司",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "9fdf49480bdea7fb2b3865c920b7bb45de5b38525880fa7dcc5154f8ffd3a6e6"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Double-wing folding container house structure and Yitai branding match",
+    "label": "",
+    "clause": ""
+  }
+}

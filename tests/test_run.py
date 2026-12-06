@@ -42,6 +42,7 @@ class RunTests(unittest.TestCase):
                 {"id": "cup", "kind": "text", "text": "用于喝茶", "ru": "Для чая", "fact_kind": "function"},
             ],
         }))
+        self.enterContext(patch.dict(os.environ, {"REASONING_MODEL": "test-reasoning-model"}))
         self.args = ["run", "--input", str(self.input), "--sku", "101", "--url", self.url,
                      "--evidence", str(self.side), "--out", str(self.out), "--analysis", "evidence",
                      "--renderer", "local"]
@@ -72,6 +73,35 @@ class RunTests(unittest.TestCase):
             with Image.open(self.out / item["path"]) as im:
                 self.assertEqual(im.size, (900, 1200))
 
+    def test_cli_local_timing_is_independent_of_langfuse_and_tracks_cache_hits(self):
+        metadata = self.tmp / "timing-metadata.json"
+        metadata.write_text(json.dumps({"sample_id": "cli-local", "cache_state": "cold", "private": "drop"}))
+        first = self.tmp / "timings" / "first.jsonl"
+        result = self.cli("--no-trace", "--timing", str(first), "--timing-metadata", str(metadata))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [json.loads(line) for line in first.read_text().splitlines()]
+        root = next(row for row in rows if row["name"] == "ozon.run")
+        load = next(row for row in rows if row["name"] == "load_product")
+        originals = [row for row in rows if row["name"] == "render_card"]
+        self.assertEqual(root["metadata"]["sample_id"], "cli-local")
+        self.assertNotIn("private", root["metadata"])
+        self.assertEqual(load["attributes"]["cache_status"], "miss")
+        self.assertTrue(originals)
+        self.assertEqual({row["attributes"]["cache_status"] for row in originals},
+                         {"not_applicable"})
+        second = self.tmp / "timings" / "second.jsonl"
+        result = self.cli("--no-trace", "--timing", str(second))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        second_rows = [json.loads(line) for line in second.read_text().splitlines()]
+        second_load = next(row for row in second_rows if row["name"] == "load_product")
+        second_plan = next(row for row in second_rows if row["name"] == "plan_cards")
+        second_originals = [row for row in second_rows if row["name"] == "render_card"]
+        self.assertEqual(second_load["attributes"]["cache_status"], "hit")
+        self.assertEqual(second_plan["attributes"]["cache_status"], "hit")
+        self.assertEqual({row["attributes"]["cache_status"] for row in second_originals},
+                         {"not_applicable"})
+        self.assertNotEqual(root["run_id"], next(row["run_id"] for row in second_rows))
+
     def replace_cached_model(self, name):
         plan = self.data("plan.json")
         if name is None:
@@ -96,9 +126,9 @@ class RunTests(unittest.TestCase):
                     manifest = run.execute(args)
                     run.execute(args)
                     extractor.assert_called_once()
-                    self.assertEqual(manifest.get("reasoning_model"), "gpt-6.2-astra")
+                    self.assertEqual(manifest.get("reasoning_model"), "test-reasoning-model")
                     for file in ("plan.json", "effective-plan.json"):
-                        self.assertEqual(self.data(file)["reasoning_model"], "gpt-6.2-astra")
+                        self.assertEqual(self.data(file)["reasoning_model"], "test-reasoning-model")
 
     def test_missing_hidden_plan_record_still_protects_a_paid_model_archive(self):
         args = run.parser().parse_args(self.args)
@@ -167,6 +197,37 @@ class RunTests(unittest.TestCase):
             run.execute(run.parser().parse_args(self.args))
         self.assertTrue(prompts)
         self.assertFalse(any("WPT" in p for p in prompts))
+
+    def test_cloud_delivery_before_typeset_failure_is_checkpointed_without_resubmission(self):
+        self.args[-1] = "nervgate"
+        calls = []
+        def cloud(prompt, reference, target, state):
+            calls.append(target.stem)
+            with Image.open(reference) as image:
+                image.save(target)
+            state.mkdir(parents=True, exist_ok=True)
+            (state / "state.json").write_text(json.dumps({"operation": f"op-{target.stem}"}))
+            return {"status": "delivered", "model": "test-model"}
+        original = run.render_card
+        def interrupt(card, *args, **kwargs):
+            if card["kind"] == "function":
+                raise RuntimeError("typeset interrupted")
+            return original(card, *args, **kwargs)
+        with patch("pipeline.run.generate_image", side_effect=cloud), \
+                patch("pipeline.run.render_card", side_effect=interrupt):
+            with self.assertRaisesRegex(RuntimeError, "typeset interrupted"):
+                run.execute(run.parser().parse_args(self.args))
+        self.assertEqual(calls, ["hero", "function"])
+        failed = self.data("manifest.json")
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual([item["kind"] for item in failed["rendered"]], ["hero"])
+        cache = self.data(".state/cache.json")
+        self.assertEqual(set(cache["cloud_originals"]), {"hero", "function"})
+        self.assertTrue((self.out / ".state/operations/function/state.json").is_file())
+        with patch("pipeline.run.generate_image", side_effect=AssertionError("duplicate paid submission")):
+            completed = run.execute(run.parser().parse_args(self.args))
+        self.assertEqual(completed["status"], "complete")
+        self.assertEqual([item["kind"] for item in completed["rendered"]], ["hero", "function"])
 
     def test_new_plan_with_legacy_gallery_confirmation_cannot_reach_render(self):
         prepare = run.prepare_product
