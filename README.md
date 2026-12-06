@@ -54,6 +54,26 @@ MODELSCOPE_API_KEY=ms-...
 
 纯文生图还可用 Pollinations 免费匿名接口（无需 Key，不支持参考图）：`IMAGE_PROVIDER=pollinations`。
 
+### 免费生图与修复式复核（Cloudflare Workers AI）
+
+Cloudflare Workers AI 提供每日免费神经元额度，同步返回图片，没有代理池排队：
+
+```bash
+IMAGE_PROVIDER=cloudflare
+IMAGE_BASE_URL=https://api.cloudflare.com/client/v4
+CF_ACCOUNT_ID=<32 位 Account ID>
+CF_API_TOKEN=<API Token>
+CF_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell
+CF_VERIFY_MODEL=@cf/black-forest-labs/flux-2-dev
+REVIEW_PROVIDER=cloudflare
+```
+
+生图默认走 **FLUX.2 图生图**（`CF_EDIT_GENERATE=0` 关闭）：把本地化后的供应商照片和提示词一起发给 `CF_VERIFY_MODEL`，商品外观因此保持原样；FLUX.2 不可用时回退到 `CF_IMAGE_MODEL`（FLUX.1 schnell，纯文生图，不参考照片，商品是模型编的，仅适合无参考图的场景）。
+
+云端卡生成后还会用 FLUX.2 做一次**修复式复核**（`CF_REPAIR=0` 可关闭）：把成图重新交给 FLUX.2 抹掉残留文字并校验修复结果，回执为 `visual-evidence/<kind>-<摘要>.json`，协议 `cloudflare-repair-v1`。FLUX.2 偶尔会把照片洗成白底，`repair_generated` 会比对修复前后的结构，差异过大或过白时拒绝修复、保留原图。FLUX.2 只能编辑图片、不能输出 pass/flag 判定，因此这里以「修复后再校验」替代审计回执。背景合成（`IMAGE_COMPOSITE_KINDS`）会自动复用当前提供方生成空背景。
+
+免费额度是每日 10,000 neurons（按模型计价，FLUX.2 编辑远比 FLUX.1 贵），用尽后返回 429 `exceeded daily free allocation`，次日恢复；批量跑图时把修复关掉可以省额度。[Cloudflare 适配器](pipeline/cloudflare.py)
+
 ### 中文本地化（去掉中文横幅、公司名与产地）
 
 免费模型会把供应商图里的中文营销字（`外贸报价总失败?`、`选亿泰拿好价`、`1688`、`Made in China` 等）复现到成图。`pipeline/localize.py` 在排版前清洗照片：
