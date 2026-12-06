@@ -120,6 +120,16 @@ ROLE_PROMPTS = {
 
 
 def _prompt(product, card):
+    localization = ""
+    if image_provider() != "nervgate":
+        localization = (
+            " Any lettering visible in the finished photograph must be Russian Cyrillic. Absolutely no Chinese "
+            "characters (Han script) anywhere in the image. Erase every Chinese promotional banner, price tag, "
+            "contact detail and marketplace mark from the reference instead of reproducing it; never invent Chinese "
+            "lettering. Remove Chinese company names, factory names and production place names, and never include "
+            "references such as '1688', 'Made in China', 'Tmall' or 'Taobao'. Do not translate Chinese wording into "
+            "Chinese-style banners: background areas that held such text become plain neutral surface. "
+        )
     return (
         "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. "
         + ROLE_PROMPTS[card["kind"]] +
@@ -131,7 +141,7 @@ def _prompt(product, card):
         "Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners "
         "or Chinese marketplace artwork. Product markings on the actual object must remain. The staging should make "
         "the verified points below visually evident without writing them; selected SKU and verified copy describe "
-        "the subject, do not draw this copy: " +
+        "the subject, do not draw this copy: " + localization +
         json.dumps({"sku": product["sku"], "title": card["title"], "facts": card["lines"]}, ensure_ascii=False)
     )
 
@@ -285,6 +295,11 @@ def _effective_plan(plan, product, specifications):
 def _render(renderer, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
     kind = card["kind"]
     reference = _local(root, asset["path"])
+    supplier_reference = reference
+    localize_source = image_provider() != "nervgate"
+    if localize_source:
+        from .localize import localize_image
+        reference = localize_image(reference, root=root, kind=kind, stage="reference")
     cloud = renderer == "nervgate" and kind not in photo_for
     raw_name = f"originals/{kind}.png"
     cached = cache.setdefault("cloud_originals", {}).get(kind)
@@ -324,8 +339,11 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
         source = reference
         method = "source_photo"
         if not cached:
-            raw_name = f"originals/{kind}-source{reference.suffix}"
-            write_bytes(root / raw_name, reference.read_bytes())
+            raw_name = f"originals/{kind}-source{supplier_reference.suffix}"
+            write_bytes(root / raw_name, supplier_reference.read_bytes())
+    if localize_source:
+        source = localize_image(source, root=root, kind=kind, stage="rendered",
+                                labels=[card["title"], *card["lines"]])
     target = f"images/{kind}.png"
     metrics = render_card(card, source, root / target, cloud=cloud)
     result = {"kind": kind, "path": target, "asset_id": asset["id"], "method": method, "reference": asset["path"],

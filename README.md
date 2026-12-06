@@ -54,6 +54,15 @@ MODELSCOPE_API_KEY=ms-...
 
 纯文生图还可用 Pollinations 免费匿名接口（无需 Key，不支持参考图）：`IMAGE_PROVIDER=pollinations`。
 
+### 中文本地化（去掉中文横幅、公司名与产地）
+
+免费模型会把供应商图里的中文营销字（`外贸报价总失败?`、`选亿泰拿好价`、`1688`、`Made in China` 等）复现到成图。`pipeline/localize.py` 在排版前清洗照片：
+
+- 用 macOS Vision OCR（`pipeline/read_boxes.swift`，本地离线、约 1 秒/张）找出中文与市场标记的文字框，覆盖为周边底色；覆盖后再次 OCR，残留中文继续覆盖。
+- 推理模型可用时，先按卡片用途请它给出俄文替换文案（`translate`）或判定删除（`remove`），覆盖后按框自适配字号排版西里尔文字。
+- 送图给生成模型前也会先清洗参考图，避免成图继承中文版面；提示词同时要求成图只允许俄文字母。
+- `IMAGE_LOCALIZE=0` 关闭（默认开启，仅非 NervGate 提供方生效）。OCR 结果与清洗结果按摘要缓存在输出目录 `.state/` 下，可断点续跑。[本地化模块](pipeline/localize.py) · [整图 OCR](pipeline/read_boxes.swift)
+
 验证推理服务的文字和图片输入。
 
 ```bash
