@@ -23,6 +23,30 @@ python -m unittest discover -s tests -v
 
 Windows PowerShell 可用 `.venv\Scripts\Activate.ps1` 激活环境。俄语排版需要支持西里尔字母的字体，Linux 可安装 DejaVu Sans，也可用 `OZON_FONT` 指向本地字体文件。样例运行环境为 macOS、Python 3.12.15、Pillow 13.0.0、httpx 0.29.0、openai 3.60.0 和 python-dotenv 1.2.4。云端原图与文案已随仓库保存，字体差异可能影响离线排版位置。
 
+## 可视化流水线
+
+本地启动一个只读/可执行的任务观察页，不需要额外的前端构建或 Node 依赖：
+
+```bash
+python -m pipeline serve
+```
+
+默认打开 `http://127.0.0.1:8765/`，运行目录为 `outputs/web`。可用 `--port` 改端口、`--runs` 指定新的运行目录、`--no-open` 禁止自动打开浏览器。服务只监听回环地址，没有账号体系，不要暴露到公网。
+
+页面覆盖从输入到归档的完整链路：
+
+- 上传 1688 采集器导出的 collector JSON，选择 offer、SKU、分析模式（证据/模型）、渲染方式（本地排版/云端生图）、逐个任务的 LLM 与生图模型、视觉复核和复核次数。
+- 首屏展示 8 个流水线节点；每一步的耗时、状态、缓存标记和产出文件数量都来自真实运行事件，不是静态示意。
+- 六张卡各占一条泳道，用色带显示选参考、生成、合成、排版、复核等阶段；同一时间段开始的卡会显示为重叠。
+- 点击任意步骤或卡片会打开详情抽屉：预览 PNG、查看原始素材、逐字文案、QA 问题、视觉复核判定、阶段耗时和文件清单；JSON 可在抽屉里格式化查看。
+- 运行中页面每 1.6 秒刷新一次；完成后保留全部产物，之后可随时从“最近运行”重新打开。
+
+内置 `wpt-red` 示例带有 evidence 和本地素材，可以完全离线重跑；`board-house` 只有归档，不提供离线运行。自己上传的 evidence JSON 若引用相对路径的 `media/*` 文件，需要把这些文件放在服务端可读的同一目录；网页上传目前只复制 JSON 本身，因此首次体验建议直接用 WPT 示例。
+
+每次运行的模型选择通过进程内的上下文覆盖传给流水线，不会改写服务端 `.env`，多个运行可以并行使用不同模型。运行事件写入 `<out>/.state/events.jsonl`，同时仍兼容 `--timing` 的 JSONL 格式；归档也可以直接用 `python -m pipeline serve --runs <目录>` 浏览，或把已有归档复制到 `outputs/web` 下。
+
+实现位于 [pipeline/web.py](pipeline/web.py) 和 [pipeline/web_static](pipeline/web_static)，接口包括 `GET /api/config`、`GET /api/runs`、`GET /api/samples`、`GET /api/runs/<id>`、`GET /api/runs/<id>/events`、`GET /api/runs/<id>/file`、`POST /api/inspect`、`POST /api/runs` 与 `POST /api/samples/<id>/run`；文件下载经过路径穿越和符号链接检查。
+
 ## 使用模型理解商品与生成图片
 
 将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://api.kimi.com/coding/v1`，客户端按 OpenAI 兼容的 Chat Completions 流式调用 `k3.1-pro`，并支持图片输入。改回 NervGate 时把地址换回 `https://www.nervgate.com/v1`、型号换为 `gpt-6.2-astra` 即可（该地址默认使用 Responses 协议），也可用 `REASONING_API` 显式指定 `chat` 或 `responses`。[推理客户端](pipeline/llm.py)
