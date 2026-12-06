@@ -1,0 +1,31 @@
+{
+  "fingerprint": "fb65356cc8928cf98d0708b653abcf95eb0e574a51325992a2ae3535de4904ad",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-4",
+    "purpose": "role:detail",
+    "statement": "Specification table listing material and lifespan for the 'Three-in-one double-wing' model",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "badc1ccf5bd8b5ae1b267d0b8dfa2ad3266a76b7a0029be0bbb97e85716dcf9f"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Identical double-wing expansion container house design with matching window and door layout",
+    "label": "",
+    "clause": ""
+  }
+}

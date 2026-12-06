@@ -25,9 +25,34 @@ Windows PowerShell 可用 `.venv\Scripts\Activate.ps1` 激活环境。俄语排�
 
 ## 使用模型理解商品与生成图片
 
-将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://www.nervgate.com/v1`，客户端通过流式 `/responses` 调用 `gpt-6.2-astra`。Key 需要拥有该型号的权限。`REASONING_MODEL` 可留空，也可填写精确型号 `gpt-6.2-astra`。[推理客户端](pipeline/llm.py)
+将 `.env.example` 复制为项目根目录的 `.env`，将 `REASONING_BASE_URL` 与该服务签发的 `REASONING_API_KEY` 一起填写。模板预填了 `https://api.kimi.com/coding/v1`，客户端按 OpenAI 兼容的 Chat Completions 流式调用 `k3.1-pro`，并支持图片输入。改回 NervGate 时把地址换回 `https://www.nervgate.com/v1`、型号换为 `gpt-6.2-astra` 即可（该地址默认使用 Responses 协议），也可用 `REASONING_API` 显式指定 `chat` 或 `responses`。[推理客户端](pipeline/llm.py)
 
-`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。若同一个 Key 同时拥有推理型号和生图权限，可将它分别填入两个变量。`IMAGE_MODEL` 用于选择商品原图生成模型，默认 `GPT-Image-2.5-Flare`。来源图片和成图的视觉核验固定使用 `GPT-Image-2.5-Flare`。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+`IMAGE_API_KEY` 配置拥有生图权限的 NervGate Key。若同一个 Key 同时拥有推理型号和生图权限，可将它分别填入两个变量。`IMAGE_MODEL` 必填，指定生成商品原图与视觉核验所用的模型；`REVIEW_IMAGE_MODEL` 可单独指定核验模型，缺省沿用 `IMAGE_MODEL`。代码不内置任何模型名。首次生成商品原图或复核回执时会提交请求，可能产生费用。[出题方接口说明](https://github.com/ndjefn/-/blob/92b9eb6bf9d5c6934d72b9d86966800f27874316/tests/TECH-001/materials/api-access.md)
+
+
+### 复核后端与免费模型的质量补偿
+
+`REVIEW_PROVIDER` 选择视觉复核方式：`image`（生图模型输出带文字的审计回执，再本地 OCR）或 `vision`（推理模型直接比对两张图并返回 JSON 判定）。免费生图模型写不好回执文字，推荐 `vision`，它同时让 `--review-retries` 的自动修正（不合格改回原素材、重排版面）真正生效。视觉复核回执以 JSON 存于 `visual-evidence/`，同样按摘要绑定与复用。
+
+针对免费模型的三个已知短板，`modelscope` 适配器提供：
+
+- `IMAGE_CANDIDATES`（默认 1）：同一提示词生成多张候选，按清晰度与对比度挑最优；空白帧自动换 seed 重试（`IMAGE_BLANK_RETRIES`），仍失败则报错提示改用 `--photo-for`。
+- `IMAGE_NEGATIVE_PROMPT`：默认排除空白、纯色、水印等画面。
+- `IMAGE_COMPOSITE_KINDS` + `COMPOSITE_BG_MODEL`：列出需要保真的卡（如 `hero`），改为「免费模型生成空背景 + 供应商原图抠图合成」，商品像素来自真实照片；抠图置信度不足时自动回退到编辑模型。
+
+### 免费生图（ModelScope）
+
+魔搭 API-Inference 提供免费的参考图生图额度，无需付费 Key。注册 [ModelScope](https://modelscope.cn) 并绑定已实名的阿里云账号后，创建 Access Token，在 `.env` 中切换：
+
+```bash
+IMAGE_PROVIDER=modelscope
+IMAGE_BASE_URL=https://api-inference.modelscope.cn/v1
+MODELSCOPE_API_KEY=ms-...
+```
+
+`IMAGE_MODEL` 必须填该提供方支持的型号（魔搭示例 `Qwen/Qwen-Image-Edit`；切回 NervGate 时改为 `GPT-Image-2.5-Flare`）。生图任务为异步两段式，程序按 `state.json` 中的任务编号恢复。免费池排队时间不可预测（实测 1 分钟到 15 分钟以上），超时后用同一输出目录重跑即可继续；已交付的成图按摘要缓存，不会重复提交。参考图以 data URL 提交，若上游拒绝则需先把图片放到可公开访问的地址。[生图适配器](pipeline/modelscope.py) · [提供方选择](pipeline/imagegen.py)
+
+纯文生图还可用 Pollinations 免费匿名接口（无需 Key，不支持参考图）：`IMAGE_PROVIDER=pollinations`。
 
 验证推理服务的文字和图片输入。
 

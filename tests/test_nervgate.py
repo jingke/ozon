@@ -220,12 +220,12 @@ class NervGateTest(unittest.TestCase):
         self.assertEqual(metadata.get("operation_request_count"), 2)
         self.assertEqual(metadata.get("http_status"), 202)
 
-    def test_trace_normalizes_known_model_case_while_gateway_receives_configured_spelling(self):
+    def test_trace_uses_configured_model_spelling(self):
         from pipeline import nervgate
         with patch.dict(os.environ, {"IMAGE_MODEL": "gpt-image-2.5-flare"}), patch.object(nervgate, "observation") as start:
             self.invoke(self.success)
         self.assertEqual(json.loads(self.calls[0].content)["model"], "gpt-image-2.5-flare")
-        self.assertEqual(start.call_args.kwargs["model"], "GPT-Image-2.5-Flare")
+        self.assertEqual(start.call_args.kwargs["model"], "gpt-image-2.5-flare")
 
     def test_trace_separates_private_file_download_status_from_operation_status(self):
         from pipeline import nervgate

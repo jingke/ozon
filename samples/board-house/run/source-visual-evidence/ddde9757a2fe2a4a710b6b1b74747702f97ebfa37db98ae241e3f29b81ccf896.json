@@ -1,0 +1,31 @@
+{
+  "fingerprint": "ddde9757a2fe2a4a710b6b1b74747702f97ebfa37db98ae241e3f29b81ccf896",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-11",
+    "purpose": "role:detail",
+    "statement": "Infographic showing features like waterproofing and insulation",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "caf0b093862bef8dcf1a1075a8ccde6967a73c521765f09e0ead7cad28fe7227"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "yes",
+    "basis": "Source text explicitly labels item 'PLASTIC LIQUOR DISPENSER' which contradicts the reference container house",
+    "label": "",
+    "clause": ""
+  }
+}

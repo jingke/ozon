@@ -1,0 +1,31 @@
+{
+  "fingerprint": "b2f896dc0a771fd5933bcd9d7e0a6ea5bc8ad342fb2c0e20589647f79061b274",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-25",
+    "purpose": "role:scene",
+    "statement": "Внешний вид производственного цеха '集成房屋生产基地'",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "8f7d53ce7181bf603ebd43f2f3d8a72ee42511e96deb79a6da87787c18144a01"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "unsure",
+    "support": "no",
+    "basis": "Source shows factory building exterior and company stats, not the specific container house unit",
+    "label": "",
+    "clause": ""
+  }
+}

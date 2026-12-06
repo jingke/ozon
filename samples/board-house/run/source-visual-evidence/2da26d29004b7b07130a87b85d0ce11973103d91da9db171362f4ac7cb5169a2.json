@@ -1,0 +1,31 @@
+{
+  "fingerprint": "2da26d29004b7b07130a87b85d0ce11973103d91da9db171362f4ac7cb5169a2",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-21",
+    "purpose": "role:detail",
+    "statement": "Close-up of wall panel thickness and container shipping",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "a8cc25ef59e943b8279a379af50de7aafc58c91b1be30283100d3d02e4520ab4"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Wall panel thickness detail",
+    "label": "",
+    "clause": ""
+  }
+}

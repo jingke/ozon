@@ -1,0 +1,235 @@
+{
+  "status": "complete",
+  "input": {
+    "collector_sha256": "d49cd417de1d3751d6a2b89fdf24319703db011393c8f7d973ee8597701f8cd9",
+    "sku": "6061991380264",
+    "offer": "1042998288439",
+    "analysis": "model",
+    "renderer": "nervgate",
+    "local_assets_sha256": {},
+    "evidence_sha256": null
+  },
+  "analysis": "model",
+  "renderer": "nervgate",
+  "photo_for": [
+    "benefit",
+    "detail",
+    "function"
+  ],
+  "rendered": [
+    {
+      "kind": "hero",
+      "path": "images/hero.png",
+      "asset_id": "gallery-1",
+      "method": "modelscope",
+      "reference": "materials/gallery-1-eac33dd80dfb883a.jpg",
+      "original": "originals/hero.png",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          25,
+          900,
+          925
+        ],
+        "panel_box": [
+          0,
+          950,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "Бренд: Yitai",
+            "font_size": 66,
+            "box": [
+              58,
+              1042,
+              476,
+              1107
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "5101f902f1f567afc4c949e53d17a96f974c4808a4b07de0e4649f7db47c6b63",
+      "planned_asset_id": "gallery-1",
+      "planned_reference": "materials/gallery-1-eac33dd80dfb883a.jpg",
+      "cloud_original": {
+        "sha256": "476fda5c8aa4d2eaafae49fab1d58e9d1df6a4ff09d46203cc84693ea8776c44",
+        "model": "Qwen/Qwen-Image-Edit",
+        "status": "delivered",
+        "prompt": "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. Show the entire selected product in a quiet studio, filling most of the frame with a clear silhouette and soft even light. The frame must clearly contain the product itself; never return an empty scene, a plain backdrop or a background-only image. Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half with space around it, on a simple neutral background consistent with the reference. Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese marketplace artwork. Product markings on the actual object must remain. The staging should make the verified points below visually evident without writing them; selected SKU and verified copy describe the subject, do not draw this copy: {\"sku\": {\"id\": \"6061991380264\", \"name\": \"15尺双翼\"}, \"title\": \"Бренд: Yitai\", \"facts\": []}",
+        "path": "originals/hero.png",
+        "reference": "materials/gallery-1-eac33dd80dfb883a.jpg"
+      }
+    },
+    {
+      "kind": "detail",
+      "path": "images/detail.png",
+      "asset_id": "evidence-4",
+      "method": "source_photo",
+      "reference": "materials/evidence-4-badc1ccf5bd8b5ae.jpg",
+      "original": "originals/detail-source.jpg",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          108,
+          250,
+          791,
+          1200
+        ],
+        "panel_box": [
+          0,
+          0,
+          900,
+          250
+        ],
+        "text_runs": [
+          {
+            "text": "Детали конструкции",
+            "font_size": 60,
+            "box": [
+              57,
+              64,
+              664,
+              120
+            ]
+          },
+          {
+            "text": "Установка: сборка на месте",
+            "font_size": 37,
+            "box": [
+              58,
+              150,
+              540,
+              185
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "410552f426853f1adfaf58c48126afa05ab038af78947f46532925c9236be05b",
+      "planned_asset_id": "evidence-4",
+      "planned_reference": "materials/evidence-4-badc1ccf5bd8b5ae.jpg"
+    },
+    {
+      "kind": "benefit",
+      "path": "images/benefit.png",
+      "asset_id": "gallery-1",
+      "method": "source_photo",
+      "reference": "materials/gallery-1-eac33dd80dfb883a.jpg",
+      "original": "originals/benefit-source.jpg",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          25,
+          900,
+          925
+        ],
+        "panel_box": [
+          0,
+          950,
+          900,
+          1200
+        ],
+        "text_runs": [
+          {
+            "text": "Преимущества",
+            "font_size": 60,
+            "box": [
+              58,
+              1014,
+              501,
+              1070
+            ]
+          },
+          {
+            "text": "Гарантийный срок: 15-20 лет",
+            "font_size": 37,
+            "box": [
+              58,
+              1100,
+              561,
+              1134
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "14de2cf2bb9fbf385066b18cfad10bfe5ec8d2972c8ec693623761589ccf789f",
+      "planned_asset_id": "gallery-1",
+      "planned_reference": "materials/gallery-1-eac33dd80dfb883a.jpg"
+    },
+    {
+      "kind": "function",
+      "path": "images/function.png",
+      "asset_id": "gallery-1",
+      "method": "source_photo",
+      "reference": "materials/gallery-1-eac33dd80dfb883a.jpg",
+      "original": "originals/function-source.jpg",
+      "metrics": {
+        "width": 900,
+        "height": 1200,
+        "text_fits": true,
+        "photo_box": [
+          0,
+          275,
+          900,
+          1175
+        ],
+        "panel_box": [
+          0,
+          0,
+          900,
+          250
+        ],
+        "text_runs": [
+          {
+            "text": "Как это работает",
+            "font_size": 60,
+            "box": [
+              58,
+              64,
+              559,
+              120
+            ]
+          },
+          {
+            "text": "Установка: сборка на месте",
+            "font_size": 37,
+            "box": [
+              58,
+              150,
+              540,
+              185
+            ]
+          }
+        ],
+        "schematic": null
+      },
+      "sha256": "8a7f97e346843631d0d33222fd62b05bbebb32635baa2dbf454bfde952bc62e4",
+      "planned_asset_id": "gallery-1",
+      "planned_reference": "materials/gallery-1-eac33dd80dfb883a.jpg"
+    }
+  ],
+  "qa_status": "passed",
+  "visual_review_status": "pass",
+  "offer_id": "1042998288439",
+  "source_url": "https://detail.1688.com/offer/1042998288439.html",
+  "sku": {
+    "id": "6061991380264",
+    "name": "15尺双翼"
+  },
+  "selection_reason": "按输入的规格精确匹配 SKU 6061991380264（15尺双翼）。",
+  "original_plan": "plan.json",
+  "effective_plan": "effective-plan.json",
+  "reasoning_model": "Qwen/Qwen3.5-397B-A17B"
+}

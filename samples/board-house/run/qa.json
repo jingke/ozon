@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "issues": [],
+  "visual_review": [
+    {
+      "aspect": "subject_fidelity",
+      "question": "逐张对照所选 SKU 原图，核对颜色、结构、件数、配件及细节。",
+      "status": "pending"
+    },
+    {
+      "aspect": "russian_copy",
+      "question": "逐字阅读实际画面，核对俄语拼写、语义、数字、标注和图中原有文字。",
+      "status": "pending"
+    },
+    {
+      "aspect": "visual_quality",
+      "question": "以列表缩略图与全尺寸检查主体占比、对比度、遮挡、裁切、场景及整套一致性。",
+      "status": "pending"
+    }
+  ]
+}

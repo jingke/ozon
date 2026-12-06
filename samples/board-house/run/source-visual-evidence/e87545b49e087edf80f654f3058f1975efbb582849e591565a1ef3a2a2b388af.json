@@ -1,0 +1,31 @@
+{
+  "fingerprint": "e87545b49e087edf80f654f3058f1975efbb582849e591565a1ef3a2a2b388af",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-1",
+    "purpose": "role:detail",
+    "statement": "Сравнение стилей, верхний левый угол соответствует выбранному SKU",
+    "region": "",
+    "transcription": "",
+    "sku_label": null,
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "2f8329e704c3a4cb4eb19aaf54fbc76608a8799128304b468046bf353d6d5b95"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "no",
+    "basis": "Source is a catalog collage showing different models (e.g., orange wood-look expandable house) distinct from the specific grey metal SKU",
+    "label": "",
+    "clause": ""
+  }
+}

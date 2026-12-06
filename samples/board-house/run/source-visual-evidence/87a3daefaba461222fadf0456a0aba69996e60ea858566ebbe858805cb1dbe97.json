@@ -1,0 +1,31 @@
+{
+  "fingerprint": "87a3daefaba461222fadf0456a0aba69996e60ea858566ebbe858805cb1dbe97",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-19",
+    "purpose": "role:scene",
+    "statement": "Collage showing usage scenarios like dormitory, camp, shop",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "da5e69e9903f6addc9a91de47210031ba08ab4186b92ac9a4db0685a86f91d28"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "no",
+    "basis": "Different color variants; reference is grey, source displays brown, orange, red, and camouflage finishes",
+    "label": "",
+    "clause": ""
+  }
+}

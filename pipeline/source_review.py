@@ -8,9 +8,10 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
-from .image_review import MODEL, ReviewUnavailable, _tag, pair_codes, review_endpoint
-from .nervgate import generate_image
+from .image_review import ReviewUnavailable, _tag, pair_codes, review_endpoint, review_model
+from .imagegen import generate_image
 from .report_ocr import BlankReviewSlip, read_report
+from .review_backend import backend
 
 
 PROTOCOL = "image25-source-report-v1"
@@ -138,13 +139,16 @@ def _fingerprint(binding):
 
 
 def valid_source_receipt(check, root, assets, sku, aid, purpose, statement, *, region="", transcription=""):
-    """Verify the report identity against the claim, actual SKU images and saved PNG bytes."""
+    """Verify the report identity against the claim, actual SKU images and saved receipt bytes."""
     if not isinstance(check, dict) or not isinstance(check.get("binding"), dict):
         return False
     binding = check["binding"]
     anchor = check.get("anchor_id")
     label = check.get("sku_label")
-    if (check.get("model") != MODEL or check.get("protocol") != PROTOCOL or not check.get("basis")
+    if backend() == "vision":
+        return _valid_vision_receipt(check, binding, root, assets, sku, aid, purpose, statement,
+                                     region=region, transcription=transcription)
+    if (check.get("model") != binding.get("model") or check.get("protocol") != PROTOCOL or not check.get("basis")
             or check.get("reader") not in ("tesseract", "apple_vision")
             or not all(check.get(k) is True for k in ("matched", "product", "supported", "readable"))
             or check.get("asset_id") != aid or aid not in assets
@@ -161,7 +165,7 @@ def valid_source_receipt(check, root, assets, sku, aid, purpose, statement, *, r
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     try:
-        expected = dict(endpoint=review_endpoint(), model=MODEL, protocol=PROTOCOL, sku=sku, anchor_id=anchor,
+        expected = dict(endpoint=binding.get("endpoint"), model=binding.get("model"), protocol=PROTOCOL, sku=sku, anchor_id=anchor,
                         asset_id=aid, purpose=purpose, statement=statement, region=region, transcription=transcription,
                         sku_label=binding.get("sku_label"), anchor=local_digest(anchor or aid), source=local_digest(aid))
         if binding != expected:
@@ -180,12 +184,65 @@ def valid_source_receipt(check, root, assets, sku, aid, purpose, statement, *, r
             and normalize_transcription(check["transcription"]) == normalize_transcription(transcription)))
 
 
+def _valid_vision_receipt(check, binding, root, assets, sku, aid, purpose, statement, *,
+                          region="", transcription=""):
+    """Vision receipts are canonical JSON files; identity rules mirror the slip checks."""
+    from .vision_review import SOURCE_PROTOCOL
+
+    anchor = check.get("anchor_id")
+    label = check.get("sku_label")
+    if (check.get("model") != binding.get("model") or check.get("protocol") != SOURCE_PROTOCOL
+            or not check.get("basis") or check.get("reader") != "vision_llm"
+            or not all(check.get(k) is True for k in ("matched", "product", "supported", "readable"))
+            or check.get("asset_id") != aid or aid not in assets
+            or (anchor is not None and (not isinstance(anchor, str)
+                                        or assets.get(anchor, {}).get("role") not in ("sku", "product")))
+            or (anchor is None and (label not in (sku["id"], sku["name"]) or binding.get("sku_label") != label))):
+        return False
+    root = Path(root).resolve()
+
+    def local_digest(asset):
+        relative = assets[asset]["path"]
+        path = (root / relative).resolve()
+        if Path(relative).is_absolute() or not path.is_relative_to(root) or not path.is_file():
+            raise ValueError("Invalid saved asset")
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    try:
+        expected = dict(endpoint=binding.get("endpoint"), model=binding.get("model"), protocol=SOURCE_PROTOCOL, sku=sku,
+                        anchor_id=anchor, asset_id=aid, purpose=purpose, statement=statement, region=region,
+                        transcription=transcription, sku_label=binding.get("sku_label"),
+                        anchor=local_digest(anchor or aid), source=local_digest(aid))
+        if binding != expected:
+            return False
+        relative = f"source-visual-evidence/{_fingerprint(expected)}.json"
+        path = root / relative
+        if check.get("report_file") != relative or path.resolve() != path or not path.is_file():
+            return False
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != check.get("report_sha256"):
+            return False
+        receipt = json.loads(data.decode("utf-8"))
+        if (not isinstance(receipt, dict) or receipt.get("fingerprint") != _fingerprint(expected)
+                or receipt.get("protocol") != SOURCE_PROTOCOL or receipt.get("binding") != expected):
+            return False
+    except (OSError, ValueError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return (purpose != "ocr" or (isinstance(check.get("transcription"), str)
+            and normalize_transcription(check["transcription"]) == normalize_transcription(transcription)))
+
+
 def verify_source(anchor_path, source_path, *, root: Path, sku: dict, anchor_id: str | None,
                   asset_id: str, purpose: str, statement: str, region: str = "",
                   transcription: str = "", sku_label: str | None = None) -> dict:
     """Verify an inferred supplier-photo fact or usage role against the actual input images."""
+    if backend() == "vision":
+        from .vision_review import verify_source_vision
+        return verify_source_vision(anchor_path, source_path, root=root, sku=sku, anchor_id=anchor_id,
+                                    asset_id=asset_id, purpose=purpose, statement=statement, region=region,
+                                    transcription=transcription, sku_label=sku_label)
     result = dict(matched=False, product=False, supported=False, basis="", transcription="",
-                  model=MODEL, report_file="", report_sha256="", readable=False, reader="unavailable",
+                  model=review_model(), report_file="", report_sha256="", readable=False, reader="unavailable",
                   protocol=PROTOCOL, sku_label=None)
     if purpose not in ("ocr", "visual", *ROLE_CHECKS):
         raise ValueError(f"Unknown source review purpose: {purpose}")
@@ -204,7 +261,7 @@ def verify_source(anchor_path, source_path, *, root: Path, sku: dict, anchor_id:
     try:
         anchor_bytes = anchor.read_bytes()
         source_bytes = source.read_bytes() if anchor != source else anchor_bytes
-        binding = dict(endpoint=review_endpoint(), model=MODEL, protocol=PROTOCOL, sku=sku,
+        binding = dict(endpoint=review_endpoint(), model=review_model(), protocol=PROTOCOL, sku=sku,
                        anchor_id=anchor_id, asset_id=asset_id, purpose=purpose, statement=statement,
                        region=region, transcription=transcription, sku_label=sku_label,
                        anchor=hashlib.sha256(anchor_bytes).hexdigest(),
@@ -224,7 +281,7 @@ def verify_source(anchor_path, source_path, *, root: Path, sku: dict, anchor_id:
             original_source.write_bytes(source_bytes)
             _tag(original_anchor, "REF " + codes[0], first)
             _tag(original_source, "SOURCE " + codes[1], second)
-            delivered = generate_image(request, first, target, operation, model=MODEL,
+            delivered = generate_image(request, first, target, operation, model=review_model(),
                                        additional_references=(second,))
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         if delivered.get("output_sha256") != digest:

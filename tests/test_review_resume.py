@@ -13,7 +13,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw
 
 from pipeline import quality, run
-from pipeline.image_review import MODEL, pair_codes, review_endpoint
+from pipeline.image_review import pair_codes, review_endpoint, review_model
 
 
 class ReviewResumeTests(unittest.TestCase):
@@ -22,7 +22,8 @@ class ReviewResumeTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.out = self.root / "output"
-        self.enterContext(patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}))
+        self.enterContext(patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1",
+                                                   "IMAGE_MODEL": "test-review-model"}))
         offer = "https://detail.1688.com/offer/123.html"
         raw = {"offerId":"123","sourceUrl":offer,"productName":"红色桌","skuList":[{"name":"红色","_skuId":"1"}]}
         asset_ids = ["base","alt","corner","other-corner"]
@@ -64,7 +65,7 @@ class ReviewResumeTests(unittest.TestCase):
         lines = self.slip_lines(fingerprint)
         ImageDraw.Draw(slip).multiline_text((22, 20), "\n".join(lines), fill="black", font_size=24, spacing=12)
         slip.save(report)
-        return dict(kind=kind, decision="pass", reasons=["主体相符"], model="GPT-Image-2.5-Flare",
+        return dict(kind=kind, decision="pass", reasons=["主体相符"], model=review_model(),
                     checks={"product": "pass", "copy": "pass", "layout": "pass"}, readable=True,
                     reader="tesseract", report_file=report.relative_to(root).as_posix(),
                     report_sha256=hashlib.sha256(report.read_bytes()).hexdigest())
@@ -148,7 +149,7 @@ class ReviewResumeTests(unittest.TestCase):
             operation = self.out / ".state/review-operations" / record["fingerprint"]
             operation.mkdir(parents=True)
             operation.joinpath("state.json").write_text(json.dumps(dict(
-                status="delivered", model=MODEL, base=review_endpoint(), output_sha256=record["report_sha256"])))
+                status="delivered", model=review_model(), base=review_endpoint(), output_sha256=record["report_sha256"])))
         with patch("pipeline.quality.review_card", side_effect=AssertionError("paid twice")), \
                 patch("pipeline.image_review.read_report", side_effect=self.local_ocr):
             result = run.review_archive(self.out)
@@ -249,7 +250,8 @@ class ReviewResumeTests(unittest.TestCase):
         (self.out / "plan.json").unlink()  # Published effective plan contains the actual final copy and references.
         shutil.rmtree(self.out / ".state")
         snapshot = {p: p.read_bytes() for p in self.out.rglob("*") if p.is_file() and p.name != "manifest.json"}
-        with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1"}, clear=True), \
+        with patch.dict(os.environ, {"PYTHON_DOTENV_DISABLED": "1",
+                                    "IMAGE_MODEL": "test-review-model"}, clear=True), \
                 patch("pipeline.run.render_card", side_effect=AssertionError("regenerated final")), \
                 patch("pipeline.run.make_plan", side_effect=AssertionError("reran analysis")), \
                 patch("pipeline.llm.chat", side_effect=AssertionError("called the reasoning model")), \

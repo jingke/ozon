@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ class ImageReviewTest(unittest.TestCase):
         self.assertIsNotNone(importlib.util.find_spec("pipeline.image_review"), "Image 2.5 reviewer is missing")
         from pipeline import image_review
         self.api = image_review
+        self.enterContext(patch.dict(os.environ, {"IMAGE_MODEL": "test-review-model"}))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.ref = self.root / "source.jpg"
         self.final = self.root / "result.png"
@@ -48,7 +50,7 @@ class ImageReviewTest(unittest.TestCase):
                 return_value=("apple_vision", ["REF 111111", "FINAL 222222", "PRODUCT PASS","COPY PASS",
                                                 "LAYOUT PASS","LEFT A table","RIGHT A table"])):
             r=self.api.review_card("hero",payload,self.ref,self.final,root=self.root,fingerprint="f"*64)
-        self.assertEqual(calls[0][1],"GPT-Image-2.5-Flare")
+        self.assertEqual(calls[0][1], "test-review-model")
         self.assertIn("Размер 45 см",calls[0][0])
         self.assertEqual((r["decision"],r["readable"]),("review",False))
         self.assertEqual(r.get("receipt_issue"), "malformed_receipt")

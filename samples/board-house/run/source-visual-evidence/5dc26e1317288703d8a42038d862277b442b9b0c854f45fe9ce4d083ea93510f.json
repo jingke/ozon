@@ -1,0 +1,31 @@
+{
+  "fingerprint": "5dc26e1317288703d8a42038d862277b442b9b0c854f45fe9ce4d083ea93510f",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-28",
+    "purpose": "ocr",
+    "statement": "公司获有ISO9001,CE,SGS等产品质量证书 / Сертификаты: ISO9001, CE, SGS",
+    "region": "Top text",
+    "transcription": "公司获有ISO9001,CE,SGS等产品质量证书",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "aa73f32453ceab075921cc0d62aaeb62a52a4c50fbc193066917ddbb92d16145"
+  },
+  "verdict": {
+    "match": "unsure",
+    "object": "product",
+    "support": "yes",
+    "basis": "Source shows generic company certifications (ISO/CE/SGS) without specific 'double-wing' variant markings",
+    "label": "",
+    "clause": ""
+  }
+}

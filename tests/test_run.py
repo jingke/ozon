@@ -42,6 +42,7 @@ class RunTests(unittest.TestCase):
                 {"id": "cup", "kind": "text", "text": "用于喝茶", "ru": "Для чая", "fact_kind": "function"},
             ],
         }))
+        self.enterContext(patch.dict(os.environ, {"REASONING_MODEL": "test-reasoning-model"}))
         self.args = ["run", "--input", str(self.input), "--sku", "101", "--url", self.url,
                      "--evidence", str(self.side), "--out", str(self.out), "--analysis", "evidence",
                      "--renderer", "local"]
@@ -96,9 +97,9 @@ class RunTests(unittest.TestCase):
                     manifest = run.execute(args)
                     run.execute(args)
                     extractor.assert_called_once()
-                    self.assertEqual(manifest.get("reasoning_model"), "gpt-6.2-astra")
+                    self.assertEqual(manifest.get("reasoning_model"), "test-reasoning-model")
                     for file in ("plan.json", "effective-plan.json"):
-                        self.assertEqual(self.data(file)["reasoning_model"], "gpt-6.2-astra")
+                        self.assertEqual(self.data(file)["reasoning_model"], "test-reasoning-model")
 
     def test_missing_hidden_plan_record_still_protects_a_paid_model_archive(self):
         args = run.parser().parse_args(self.args)

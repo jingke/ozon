@@ -1,0 +1,19 @@
+{
+  "fingerprint": "1266415a436212499581d5e91386592ed6ed0ddb8322274cde0bbc96c7fd2930",
+  "kind": "hero",
+  "model": "k3.1-pro",
+  "protocol": "vision-verdict-v1",
+  "checks": {
+    "product": "pass",
+    "copy": "pass",
+    "layout": "pass"
+  },
+  "observations": {
+    "left": "Light-grey/white expandable modular house with black structural trim, a glazed grid door and four visible windows, photographed outdoors in rain; no product brand marking is visible.",
+    "right": "The same house shape, trim, door and window arrangement, shown against a dark studio-style background. The added bottom caption reads exactly “Бренд: Yitai” and is fully legible.",
+    "issues": ""
+  },
+  "caption": [
+    "Бренд: Yitai"
+  ]
+}

@@ -16,7 +16,7 @@ from langgraph.runtime import Runtime
 
 from . import tracing
 from .langfuse_startup import startup_tracing
-from .nervgate import generate_image
+from .imagegen import generate_image, provider as image_provider
 from .planning import CARD_RULES, legal_asset_roles, make_plan, source_evidence_issues
 from .product import prepare_product
 from .quality import card_heading, check_set, review_images
@@ -106,12 +106,12 @@ def _inputs(args, input_bytes, evidence_bytes):
 
 
 ROLE_PROMPTS = {
-    "hero": "Show the entire selected product, with a clear silhouette in a quiet studio.",
-    "detail": "Use the close-up and crop shown in the reference; reveal that exact visible surface or detail.",
-    "benefit": "Show the visually supported feature clearly using the supplied product and the same physical configuration.",
-    "function": "Present the supported use exactly as pictured; do not invent a mechanism, performance effect or extra hands.",
-    "dimensions": "Show the measured object straight on, without perspective exaggeration, arrows or scales.",
-    "scene": "Retain the authentic use environment, scale, objects and action visible in the source photo.",
+    "hero": "Show the entire selected product in a quiet studio, filling most of the frame with a clear silhouette and soft even light.",
+    "detail": "Use the close-up and crop shown in the reference; fill the frame with that exact visible surface or detail so its texture is unmistakable.",
+    "benefit": "Stage one concrete product photograph that makes the stated benefit directly visible (for example the texture, the contents or the size in a hand), never an abstract or empty backdrop.",
+    "function": "Present the supported use exactly as pictured, with the product in the position and action shown; do not invent a mechanism, performance effect or extra hands.",
+    "dimensions": "Show the measured object straight on and filling the frame, without perspective exaggeration, arrows, rulers or scales.",
+    "scene": "Retain the authentic use environment, scale, objects and action visible in the source photo, with the product clearly recognisable in place.",
 }
 
 
@@ -119,13 +119,15 @@ def _prompt(product, card):
     return (
         "Create a realistic editorial e-commerce photograph from the single attached selected-SKU reference. "
         + ROLE_PROMPTS[card["kind"]] +
-        " Preserve the exact colour, silhouette, material appearance, structure, quantity, orientation, "
-        "existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. Do not add accessories, "
-        "pieces or printed matter. Keep the subject comfortably inside the frame, centred in the upper half "
-        "with space around it, on a simple neutral background consistent with the reference. Leave the lower "
-        "quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners or Chinese "
-        "marketplace artwork. Product markings on the actual object must remain. Selected SKU and verified "
-        "copy describe the subject; do not draw this copy: " +
+        " The frame must clearly contain the product itself; never return an empty scene, a plain backdrop or a "
+        "background-only image. Preserve the exact colour, silhouette, material appearance, structure, quantity, "
+        "orientation, existing print, symbols, lettering, patterns, logos and numbers exactly as photographed. "
+        "Do not add accessories, pieces or printed matter. Keep the subject comfortably inside the frame, centred "
+        "in the upper half with space around it, on a simple neutral background consistent with the reference. "
+        "Leave the lower quarter quiet for later typesetting. No overlaid text, graphic labels, watermarks, banners "
+        "or Chinese marketplace artwork. Product markings on the actual object must remain. The staging should make "
+        "the verified points below visually evident without writing them; selected SKU and verified copy describe "
+        "the subject, do not draw this copy: " +
         json.dumps({"sku": product["sku"], "title": card["title"], "facts": card["lines"]}, ensure_ascii=False)
     )
 
@@ -284,20 +286,31 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
         try:
             _verified(root, raw_name, cached["sha256"])
         except ValueError:
-            if not (operation / "state.json").is_file():
+            if cached.get("model") == "composite" or not (operation / "state.json").is_file():
                 raise ValueError(f"Cannot restore {kind} without its saved operation")
             generate_image(cached["prompt"], _local(root, planned_asset["path"]), root / raw_name, operation)
             _verified(root, raw_name, cached["sha256"])
     prompt = _prompt(product, card)
     if cloud and not cached:
-        state = generate_image(prompt, reference, root / raw_name, operation)
-        cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
-                  "status": state.get("status"), "prompt": prompt}
+        from .composite import CompositeUnavailable, composite_kinds
+        if kind in composite_kinds():
+            try:
+                from .composite import generate as composite_generate
+                state = composite_generate(kind, reference, root / raw_name,
+                                           root / ".state" / "composite" / kind)
+                cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state["model"],
+                          "status": state["status"], "prompt": f"composite:{kind}"}
+            except CompositeUnavailable as exc:
+                tracing.annotate(metadata={"composite_fallback": type(exc).__name__})
+        if not cached:
+            state = generate_image(prompt, reference, root / raw_name, operation)
+            cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
+                      "status": state.get("status"), "prompt": prompt}
         cache["cloud_originals"][kind] = cached
         write_json(cache_file, cache)
     if cloud:
         source = root / raw_name
-        method = "nervgate"
+        method = "composite" if cached and cached.get("model") == "composite" else image_provider()
     else:
         source = reference
         method = "source_photo"
@@ -600,8 +613,8 @@ def _execute(args, root):
             raise ValueError("Run inputs changed; use a new output directory")
         reasoning_model = None
         if args.analysis == "model":
-            from .llm import MODEL
-            reasoning_model = MODEL
+            from .llm import model_name
+            reasoning_model = model_name()
             _check_cached_model(root, reasoning_model)
         context = RunContext(root, request_review=args.visual_review, supplier_dir=base,
                              reasoning_model=reasoning_model, review_retries=args.review_retries)

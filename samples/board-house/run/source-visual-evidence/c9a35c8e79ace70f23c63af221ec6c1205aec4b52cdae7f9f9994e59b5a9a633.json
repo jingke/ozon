@@ -1,0 +1,31 @@
+{
+  "fingerprint": "c9a35c8e79ace70f23c63af221ec6c1205aec4b52cdae7f9f9994e59b5a9a633",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-6",
+    "purpose": "ocr",
+    "statement": "应用于建筑工地, 住宅, 办工商铺, 临时租房等 / Применяется на стройплощадках, для жилья, офисов, временной аренды",
+    "region": "center",
+    "transcription": "应用于建筑工地, 住宅, 办工商铺, 临时租房等",
+    "sku_label": null,
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "695e78254c96e68e9be7761774d37f88998fb7a411fd4ccd9bf2aa122cc8cf95"
+  },
+  "verdict": {
+    "match": "unsure",
+    "object": "product",
+    "support": "yes",
+    "basis": "Source is text banner listing applications, no visual product features to compare",
+    "label": "",
+    "clause": ""
+  }
+}

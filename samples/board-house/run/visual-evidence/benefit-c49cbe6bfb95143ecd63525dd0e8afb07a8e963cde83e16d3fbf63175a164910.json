@@ -1,0 +1,20 @@
+{
+  "fingerprint": "c49cbe6bfb95143ecd63525dd0e8afb07a8e963cde83e16d3fbf63175a164910",
+  "kind": "benefit",
+  "model": "k3.1-pro",
+  "protocol": "vision-verdict-v1",
+  "checks": {
+    "product": "pass",
+    "copy": "pass",
+    "layout": "pass"
+  },
+  "observations": {
+    "left": "Light-grey expandable modular house with a black frame, glazed central door and white-framed windows; Chinese advertising text overlays the reference photo.",
+    "right": "The same house, colours, door/window configuration and visible markings are shown. The added teal panel reads “Преимущества” and “Гарантийный срок: 15-20 лет”; both are complete and legible.",
+    "issues": ""
+  },
+  "caption": [
+    "Преимущества",
+    "Гарантийный срок: 15-20 лет"
+  ]
+}

@@ -35,11 +35,11 @@ flowchart TD
 | --- | --- | --- |
 | 从导出中选择商品与规格 | `_inputs` 校验 `offerId` 与 `sourceUrl`。批量文件用 `--offer` 或 `--url` 选中唯一商品，`--sku` 匹配唯一 ID 或规格名。`prepare_product` 读取 `skuList`、图集与详情图，排除已知的其他 SKU 专图，并将包装规格单列为 `packaging`。 | [输入校验](../pipeline/run.py#L83) · [商品导入](../pipeline/product.py#L212) · [导入测试](../tests/test_product.py) |
 | 保存素材和补充证据 | 可选的 `--evidence` 文件按商品和 SKU 绑定本地照片、来源 URL 与已核对的双语观察。读取远程图片时校验来源和可解码性。`product.json` 保存 `assets` 与 `sources`，原始照片按内容摘要写入 `materials/`。 | [素材与来源](../pipeline/product.py#L142) · [采集数据端到端测试](../tests/test_run.py#L57) |
-| 提取事实和核对俄语 | `--analysis evidence` 从含 `ru` 和 `fact_kind` 的已核对来源规划。默认的 `model` 模式保留这些来源，将实际图片分批交给 `gpt-6.2-astra` 提取候选事实、素材角色和卡片建议。新提取的文本和 OCR 事实还经过纯文本俄译核对。`chat` 通过流式 Responses API 取得完整答复并核对返回型号。 | [候选事实与模式选择](../pipeline/planning.py#L406) · [俄译核对](../pipeline/planning.py#L281) · [推理客户端](../pipeline/llm.py#L52) · [推理测试](../tests/test_llm.py) |
-| 核实候选来源图片 | `verify_source` 用固定的 `GPT-Image-2.5-Flare` 比对选中 SKU 的参考图与来源图。缺少参考图时要求从图中读回准确的 SKU 标签。OCR 候选由模型独立抄录，本地读取回执并与候选原文比对。`valid_source_receipt` 将结果绑定到 SKU、两张图片的摘要和具体主张。回执在 `source-visual-evidence/`。 | [来源复核](../pipeline/source_review.py#L183) · [回执校验](../pipeline/source_review.py#L140) · [来源复核测试](../tests/test_source_review.py) |
+| 提取事实和核对俄语 | `--analysis evidence` 从含 `ru` 和 `fact_kind` 的已核对来源规划。默认的 `model` 模式保留这些来源，将实际图片分批交给 `REASONING_MODEL` 配置的推理模型提取候选事实、素材角色和卡片建议。新提取的文本和 OCR 事实还经过纯文本俄译核对。`chat` 通过流式 Chat Completions 或 Responses API 取得完整答复并核对返回型号。 | [候选事实与模式选择](../pipeline/planning.py#L406) · [俄译核对](../pipeline/planning.py#L281) · [推理客户端](../pipeline/llm.py#L52) · [推理测试](../tests/test_llm.py) |
+| 核实候选来源图片 | `verify_source` 用 `REVIEW_IMAGE_MODEL`（缺省沿用 `IMAGE_MODEL`）指定的核验模型比对选中 SKU 的参考图与来源图。缺少参考图时要求从图中读回准确的 SKU 标签。OCR 候选由模型独立抄录，本地读取回执并与候选原文比对。`valid_source_receipt` 将结果绑定到 SKU、两张图片的摘要和具体主张。回执在 `source-visual-evidence/`。 | [来源复核](../pipeline/source_review.py#L183) · [回执校验](../pipeline/source_review.py#L140) · [来源复核测试](../tests/test_source_review.py) |
 | 决定做哪些图、写哪些卖点 | `make_plan` 按 `CARD_RULES` 依次考虑主图 `hero`、细节 `detail`、卖点 `benefit`、用途 `function`、尺寸 `dimensions`、场景 `scene`。规则检查原句、数值、单位、测量对象和适用照片，剔除冲突事实。主图缺商品身份或对应照片时停止，其他图缺证据时记入 `plan.json` 的 `omissions`。采纳的事实写入 `facts.json`。 | [卡片规则](../pipeline/planning.py#L16) · [规划实现](../pipeline/planning.py#L520) · [规划测试](../tests/test_planning.py) |
 | 选用参考照片与定稿文案 | `--photo-for KIND[=ASSET_ID]` 指定某张卡使用供应商原图排版，替代照片须符合图型和事实绑定。`plan.json` 保留初始规划，`effective-plan.json` 记录实际选图，`copy.json` 记录每张图的俄语标题、正文和 `fact_ids`。 | [选图校验](../pipeline/run.py#L246) · [定稿写入](../pipeline/run.py#L317) · [换图测试](../tests/test_review_resume.py#L204) |
-| 生成画面与排版 | 默认 `--renderer nervgate` 按卡片角色和参考图请求云端原图，`IMAGE_MODEL` 可配置，默认 `GPT-Image-2.5-Flare`。`--renderer local` 直接使用选中的照片。两种路径都由 Pillow 的 `render_card` 排俄语文字，输出 `900 × 1200` 的 PNG，并记录照片边界和文字框。`originals/` 保存原图，`images/` 保存最终成图。 | [渲染方式选择](../pipeline/run.py#L276) · [生图适配器](../pipeline/nervgate.py#L112) · [本地排版](../pipeline/render.py#L160) · [排版测试](../tests/test_render.py) |
+| 生成画面与排版 | 默认 `--renderer nervgate` 按卡片角色和参考图请求云端原图，提供方由 `IMAGE_PROVIDER` 选择（`nervgate` 或 `modelscope`），型号由必填的 `IMAGE_MODEL` 指定。`--renderer local` 直接使用选中的照片。两种路径都由 Pillow 的 `render_card` 排俄语文字，输出 `900 × 1200` 的 PNG，并记录照片边界和文字框。`originals/` 保存原图，`images/` 保存最终成图。 | [渲染方式选择](../pipeline/run.py#L276) · [提供方选择](../pipeline/imagegen.py) · [NervGate 适配器](../pipeline/nervgate.py#L112) · [ModelScope 适配器](../pipeline/modelscope.py) · [本地排版](../pipeline/render.py#L160) · [排版测试](../tests/test_render.py) |
 | 确定性 QA | `check_set` 解码最终文件，验证非空白、3∶4 比例、整套尺寸一致、文字排版指标和已记录的摘要，再核对素材、俄语文案、事实和来源。生成或自动修正后的 `quality_check` 将问题写入 `qa.json` 的 `issues`。独立 `review` 在比较图片前也会做这项检查，初检失败时终端报告首个问题，此时目录里的 `qa.json` 仍是上次记录。 | [套图 QA](../pipeline/quality.py#L162) · [归档复查入口](../pipeline/quality.py#L280) · [QA 测试](../tests/test_quality.py) |
 | 复核成图与可见数值 | `review_card` 给参考图与成图各加六位编号，Flare 返回 PNG 回执。本地 OCR 读回两个编号及商品、文案、版式三项判定。`check_numbers` 从成图像素独立读取数字与单位，有尺寸示意图时另读横轴和纵轴。即使模型判为 `pass`，数字不符仍会得到 `review`。原始回执在 `visual-evidence/`，逐图结论在 `visual-review.json`。 | [成图回执](../pipeline/image_review.py#L94) · [像素数字核对](../pipeline/caption_ocr.py#L72) · [回执测试](../tests/test_image_review.py) · [数字 OCR 测试](../tests/test_caption_ocr.py) |
 
@@ -47,7 +47,7 @@ flowchart TD
 
 | 要调整的行为 | 使用的提示词 |
 | --- | --- |
-| Astra 如何理解 SKU、采信证据、提取事实以及核对俄译 | [总提示词 SYSTEM](../pipeline/planning.py#L48) · [提取模板 EXTRACT](../pipeline/planning.py#L150) · [翻译审核 TEXT_AUDIT](../pipeline/planning.py#L168) |
+| 推理模型如何理解 SKU、采信证据、提取事实以及核对俄译 | [总提示词 SYSTEM](../pipeline/planning.py#L48) · [提取模板 EXTRACT](../pipeline/planning.py#L150) · [翻译审核 TEXT_AUDIT](../pipeline/planning.py#L168) |
 | 云端如何保留商品外观，为俄语排版留白 | [各图型要求 ROLE_PROMPTS](../pipeline/run.py#L108) · [生图请求 _prompt](../pipeline/run.py#L118) |
 | Flare 如何判断来源图的 SKU、测量对象和可支持的主张 | [来源回执模板 SLIP](../pipeline/source_review.py#L23) · [按角色、视觉观察或 OCR 组装提示词](../pipeline/source_review.py#L49) |
 | Flare 如何比较参考图与最终成图 | [成图复核 INSTRUCTIONS](../pipeline/image_review.py#L20) |
@@ -94,4 +94,4 @@ python -m pipeline run --no-trace \
   --analysis evidence --renderer local --out outputs/architecture-wpt
 ```
 
-单独复核已生成的目录可运行 `python -m pipeline review --out outputs/architecture-wpt --review-retries 0`。新回执需要 `IMAGE_API_KEY` 及本地可用的 OCR。Astra 的文字与图片连通性可用 `python scripts/verify_api.py` 验证。[CLI 参数](../pipeline/run.py#L30) · [Astra 接口验证脚本](../scripts/verify_api.py) · [环境变量示例](../.env.example)
+单独复核已生成的目录可运行 `python -m pipeline review --out outputs/architecture-wpt --review-retries 0`。新回执需要生图服务的凭据（`IMAGE_API_KEY`，或 `IMAGE_PROVIDER=modelscope` 时的 `MODELSCOPE_API_KEY`）及本地可用的 OCR。推理服务的文字与图片连通性可用 `python scripts/verify_api.py` 验证。[CLI 参数](../pipeline/run.py#L30) · [Astra 接口验证脚本](../scripts/verify_api.py) · [环境变量示例](../.env.example)

@@ -1,0 +1,31 @@
+{
+  "fingerprint": "6464a11f02de55972507e91b18daf386b387be565cfbbe204ee27acb19ced422",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-4",
+    "purpose": "ocr",
+    "statement": "产品材质: 型钢、防火岩棉板 / Профильная сталь, огнеупорная минераловатная плита",
+    "region": "table",
+    "transcription": "产品材质: 型钢、防火岩棉板",
+    "sku_label": null,
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "badc1ccf5bd8b5ae1b267d0b8dfa2ad3266a76b7a0029be0bbb97e85716dcf9f"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Product name text '三合一双翼拓展房' and identical visual features",
+    "label": "",
+    "clause": ""
+  }
+}

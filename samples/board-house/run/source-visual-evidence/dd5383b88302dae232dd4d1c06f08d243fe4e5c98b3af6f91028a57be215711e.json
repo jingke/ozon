@@ -1,0 +1,31 @@
+{
+  "fingerprint": "dd5383b88302dae232dd4d1c06f08d243fe4e5c98b3af6f91028a57be215711e",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "gallery-3",
+    "purpose": "role:scene",
+    "statement": "Collage of completed projects in various countries",
+    "region": "",
+    "transcription": "",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "e9281458ce658c78fdd12ad5ed29c493588eef1a9a6196cbb64a6015ebfb6833"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "product",
+    "support": "no",
+    "basis": "Selected double-wing expansion model with black frame not visible in source collage of standard container projects",
+    "label": "",
+    "clause": ""
+  }
+}

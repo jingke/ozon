@@ -1,0 +1,31 @@
+{
+  "fingerprint": "872f07c6fd5cb301f0b098a2e2ed7b3f23093573d78f04cb02d4ae439a0ae9c4",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-22",
+    "purpose": "ocr",
+    "statement": "货通全球32+个国家 / Экспорт в 32+ страны мира",
+    "region": "top headline",
+    "transcription": "货通全球32+个国家",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "d243f8974de60709edfb365e0dbbd7e683fa4f73de8ef6c945a128aff3f978ce"
+  },
+  "verdict": {
+    "match": "no",
+    "object": "package",
+    "support": "no",
+    "basis": "shipping map graphic vs expandable house product",
+    "label": "",
+    "clause": ""
+  }
+}

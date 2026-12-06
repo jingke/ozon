@@ -10,18 +10,20 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pipeline.llm import MODEL, chat
+from pipeline.llm import chat, model_name
 
 
 def main() -> None:
-    print(f"[1/2] {MODEL} 文字输入", flush=True)
+    load_dotenv()
+    print(f"[1/2] {model_name()} 文字输入", flush=True)
     if chat("只回答 ASTRA_READY", max_tokens=2048).strip() != "ASTRA_READY":
         raise SystemExit("文字答复与预期不符")
     print("ASTRA_READY")
-    print(f"[2/2] {MODEL} 图片输入", flush=True)
+    print(f"[2/2] {model_name()} 图片输入", flush=True)
     with TemporaryDirectory() as directory:
         png = Path(directory) / "swatch.png"
         Image.new("RGB", (96, 96), "red").save(png)

@@ -1,4 +1,5 @@
 import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ from pipeline.quality import check_set, review_images
 
 class QualityTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, {"IMAGE_MODEL": "test-review-model"}))
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -141,7 +143,7 @@ class QualityTests(unittest.TestCase):
             report = root / "visual-evidence" / f"{kind}-{fingerprint}.png"
             report.parent.mkdir(exist_ok=True)
             report.write_bytes(final.read_bytes())
-            return dict(kind=kind, decision="review", reasons=["主体需核对"], model="GPT-Image-2.5-Flare",
+            return dict(kind=kind, decision="review", reasons=["主体需核对"], model="test-review-model",
                         checks={"product": "flag", "copy": "pass", "layout": "pass"},
                         report_file=report.relative_to(root).as_posix(),
                         report_sha256=hashlib.sha256(report.read_bytes()).hexdigest(),
@@ -152,7 +154,7 @@ class QualityTests(unittest.TestCase):
             result = review_images(self.product, self.plan, self.root, self.rendered)
         self.assertEqual(seen, [("original.png", "hero.png"), ("original.png", "dims.png")])
         self.assertEqual((result["method"], result["model"], result["protocol"], result["status"]),
-                         ("image_report", "GPT-Image-2.5-Flare", "image25-report-v1", "review"))
+                         ("image_report", "test-review-model", "image25-report-v1", "review"))
         self.assertEqual([r["kind"] for r in result["cards"]], ["hero", "dimensions"])
 
     def test_verdict_without_image_evidence_never_passes(self):

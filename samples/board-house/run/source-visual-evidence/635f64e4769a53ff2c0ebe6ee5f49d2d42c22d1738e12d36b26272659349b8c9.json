@@ -1,0 +1,31 @@
+{
+  "fingerprint": "635f64e4769a53ff2c0ebe6ee5f49d2d42c22d1738e12d36b26272659349b8c9",
+  "model": "Qwen/Qwen3.5-397B-A17B",
+  "protocol": "vision-source-v1",
+  "binding": {
+    "endpoint": "https://api-inference.modelscope.cn/v1",
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "protocol": "vision-source-v1",
+    "sku": {
+      "id": "6061991380264",
+      "name": "15尺双翼"
+    },
+    "anchor_id": "gallery-1",
+    "asset_id": "evidence-11",
+    "purpose": "ocr",
+    "statement": "隔热防风 / Преимущество: теплоизоляция и ветрозащита",
+    "region": "Icon row 2, middle",
+    "transcription": "隔热防风",
+    "sku_label": "15尺双翼",
+    "anchor": "eac33dd80dfb883a4fe10509dc29910a607cce2ed82c4a644ac051d62d881124",
+    "source": "caf0b093862bef8dcf1a1075a8ccde6967a73c521765f09e0ead7cad28fe7227"
+  },
+  "verdict": {
+    "match": "yes",
+    "object": "product",
+    "support": "yes",
+    "basis": "Center icons of container and crane match SKU",
+    "label": "",
+    "clause": "PLASTIC LIQUOR DISPENSER"
+  }
+}
