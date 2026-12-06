@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .imagegen import base_url, generate_image, has_key
 from .report_ocr import BlankReviewSlip, read_report
+from .tracing import timing_span
 from .review_backend import backend
 
 
@@ -116,6 +117,7 @@ def parse_slip(lines, reference_code, final_code):
     return checks, ["Reference: " + values["LEFT"], "Final: " + values["RIGHT"]]
 
 
+@timing_span("review.card")
 def review_card(kind, payload, reference, final, *, root, fingerprint):
     if backend() == "vision":
         from .vision_review import review_card_vision
@@ -145,6 +147,7 @@ def review_card(kind, payload, reference, final, *, root, fingerprint):
     return read_card(kind, root, fingerprint)
 
 
+@timing_span("review.read_card")
 def read_card(kind, root, fingerprint):
     """Re-read an integrity-checked artifact without submitting a new request."""
     if backend() == "vision":

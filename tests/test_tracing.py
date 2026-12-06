@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -94,3 +95,42 @@ class TracingTests(unittest.TestCase):
         self.assertEqual(json.loads(review.attributes["langfuse.observation.output"]), {"status": "pass"})
         self.assertNotIn("sentinel", repr([(dict(s.attributes), s.events, s.status.description) for s in spans.values()]))
         self.assertTrue(all(s.start_time <= s.end_time for s in spans.values()))
+
+    def test_local_timing_records_hierarchy_without_langfuse_or_sensitive_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "timing.jsonl"
+            with self.assertRaisesRegex(ValueError, "private-business-error"):
+                with self.tracing.trace_run(
+                        "run", self.root, timing_path=path,
+                        timing_metadata={"sample_id": "wpt-local", "cache_state": "cold", "secret": "discard-me"}):
+                    with self.tracing.observation("render_card", metadata={"kind": "hero", "card_number": 1}):
+                        with self.tracing.timing_span("nervgate.poll", operation_key="render:hero", attempt=2):
+                            self.tracing.annotate(metadata={"http_status": 202, "prompt": "private-prompt"})
+                            raise ValueError("private-business-error")
+            raw = path.read_text(encoding="utf-8")
+            records = [json.loads(line) for line in raw.splitlines()]
+            by_name = {record["name"]: record for record in records}
+            root = by_name["ozon.run"]
+            render = by_name["render_card"]
+            poll = by_name["nervgate.poll"]
+            self.assertEqual(render["parent_span_id"], root["span_id"])
+            self.assertEqual(poll["parent_span_id"], render["span_id"])
+            self.assertEqual({record["run_id"] for record in records}, {root["run_id"]})
+            self.assertEqual(root["metadata"]["sample_id"], "wpt-local")
+            self.assertEqual(root["metadata"]["cache_state"], "cold")
+            self.assertNotIn("secret", root["metadata"])
+            self.assertEqual(root["error_type"], "ValueError")
+            self.assertEqual(poll["attributes"]["http_status"], 202)
+            self.assertEqual(poll["attributes"]["operation_key"], "render:hero")
+            self.assertNotIn("private-", raw)
+            self.assertNotIn("discard-me", raw)
+            self.assertTrue(all(record["duration_ms"] >= 0 for record in records))
+
+    def test_local_timing_writer_failure_does_not_replace_business_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            # A directory cannot be opened as the JSONL file; timing must degrade to a warning only.
+            with self.tracing.trace_run("review", self.root, timing_path=Path(directory)):
+                with self.tracing.observation("load_archive"):
+                    result = {"status": "pass"}
+            self.assertEqual(result, {"status": "pass"})
+            self.assertIn("Timing write: IsADirectoryError", self.out.getvalue())

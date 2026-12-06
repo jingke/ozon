@@ -13,6 +13,7 @@ from .image_review import (ReviewUnavailable, read_card, review_card, review_end
                            review_method, review_model, review_protocol)
 from .review_backend import backend
 from .storage import write_json
+from .tracing import timing_annotate, timing_span
 from .planning import CARD_RULES, PACKAGE, _measurements, _numbers, _units, legal_asset_roles, ocr_sku_match, source_clause, source_evidence_issues
 
 
@@ -161,6 +162,7 @@ def _check_card(card, facts, sources, assets, root, plan, report):
         report("russian_copy", "Planned text must contain Russian and be free of untranslated Chinese or replacement glyphs")
 
 
+@timing_span("qa.check_set")
 def check_set(product: dict, plan: dict, root: Path, rendered: list[dict]) -> dict:
     """Return the deterministic verdict; visual_review holds unresolved human questions."""
     root = Path(root).resolve()

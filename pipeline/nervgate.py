@@ -17,7 +17,7 @@ import httpx
 from PIL import Image, ImageOps
 
 from .storage import locked, write_bytes, write_json
-from .tracing import annotate, observation
+from .tracing import annotate, observation, timing_annotate, timing_span
 
 
 DEFAULT_BASE = "https://www.nervgate.com/v1"
@@ -30,6 +30,7 @@ def _trace_model(model: str) -> str:
     return model if model and model == configured else "custom"
 
 
+@timing_span("nervgate.reference_encode")
 def _reference(path: Path) -> str:
     with Image.open(path) as original:
         photo = ImageOps.exif_transpose(original).convert("RGB")
@@ -39,13 +40,16 @@ def _reference(path: Path) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+@timing_span("nervgate.http")
 def _request(client, method, url, **kwargs):
+    timing_annotate(metadata={"http_method": method})
     with client.stream(method, url, follow_redirects=False, **kwargs) as resp:
         raw = bytearray()
         for part in resp.iter_bytes():
             if len(raw) + len(part) > MAX_RESPONSE:
                 raise RuntimeError("响应超过大小上限，请核对原操作")
             raw.extend(part)
+        timing_annotate(metadata={"http_status": resp.status_code})
         return resp.status_code, resp.headers, bytes(raw)
 
 
