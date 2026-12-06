@@ -383,6 +383,7 @@
                   <option value="nervgate" ${setup.imageProvider === "nervgate" ? "selected" : ""}>NervGate</option>
                   <option value="modelscope" ${setup.imageProvider === "modelscope" ? "selected" : ""}>ModelScope</option>
                   <option value="pollinations" ${setup.imageProvider === "pollinations" ? "selected" : ""}>Pollinations（仅文生图）</option>
+                  <option value="cloudflare" ${setup.imageProvider === "cloudflare" ? "selected" : ""}>Cloudflare Workers AI</option>
                 </select>
               </div>
               <div class="field" style="grid-column:1/-1">

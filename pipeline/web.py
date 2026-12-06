@@ -741,7 +741,7 @@ def _model_catalog():
         "image_models": [item for item in (os.environ.get("IMAGE_MODEL", "").strip(),) if item],
         "image_model": os.environ.get("IMAGE_MODEL", "").strip() or None,
         "image_provider": imagegen.provider() if os.environ.get("IMAGE_PROVIDER") else "nervgate",
-        "image_ready": bool(os.environ.get("IMAGE_API_KEY") or os.environ.get("MODELSCOPE_API_KEY")),
+        "image_ready": imagegen.has_key(),
         "reasoning_ready": bool(os.environ.get("REASONING_BASE_URL") and os.environ.get("REASONING_API_KEY")),
         "runs_dir": str(DEFAULT_RUNS),
         "samples": _samples(),
