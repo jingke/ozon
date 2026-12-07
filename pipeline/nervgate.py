@@ -17,6 +17,7 @@ import httpx
 from PIL import Image, ImageOps
 
 from .storage import locked, write_bytes, write_json
+from .imagegen import model_name as image_model_name
 from .tracing import annotate, observation, timing_annotate, timing_span
 
 
@@ -26,7 +27,7 @@ MAX_RESPONSE = 72 * 1024 * 1024
 
 def _trace_model(model: str) -> str:
     """Only the configured model name is traced; arbitrary strings may carry private URLs."""
-    configured = os.environ.get("IMAGE_MODEL", "").strip()
+    configured = image_model_name()
     return model if model and model == configured else "custom"
 
 
@@ -123,7 +124,7 @@ def generate_image(prompt: str, reference: Path, target: Path, state_dir: Path,
                    additional_references=()) -> dict:
     """Writes a verified PNG. Reusing a state directory can only recover its original task."""
     base = (os.environ.get("IMAGE_BASE_URL") or DEFAULT_BASE).rstrip("/")
-    model = model or os.environ.get("IMAGE_MODEL", "").strip()
+    model = model or image_model_name()
     if not model:
         raise ValueError("请配置 IMAGE_MODEL")
     key = os.environ.get("IMAGE_API_KEY")

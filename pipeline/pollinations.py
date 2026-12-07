@@ -14,6 +14,7 @@ from urllib.parse import quote
 import httpx
 
 from .nervgate import _result_png
+from .imagegen import model_name as image_model_name
 from .storage import write_bytes
 
 
@@ -29,7 +30,7 @@ def generate_image(prompt: str, reference: Path | None, target: Path, state_dir:
     base = (os.environ.get("IMAGE_BASE_URL") or DEFAULT_BASE).rstrip("/")
     if not base.startswith("https://"):
         raise ValueError("IMAGE_BASE_URL 需要 HTTPS 服务地址")
-    chosen = model or os.environ.get("IMAGE_MODEL", "").strip()
+    chosen = model or image_model_name()
     if not chosen:
         raise ValueError("请配置 IMAGE_MODEL")
     url = (f"{base}/prompt/{quote(prompt, safe='')}"

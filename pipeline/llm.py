@@ -8,6 +8,8 @@ Kimi/Moonshot addresses or explicitly through REASONING_API).
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import mimetypes
 import os
@@ -24,6 +26,17 @@ from .tracing import annotate, observation, timing_span
 
 DEFAULT_MAX_TOKENS = 8192
 CHAT_HOSTS = ("kimi.com", "moonshot.cn", "moonshot.ai")
+_MODEL = ContextVar("ozon_reasoning_model", default=None)
+
+
+@contextmanager
+def model_override(model):
+    """Pin the reasoning model for one run without mutating process env."""
+    token = _MODEL.set(str(model).strip() if model else None)
+    try:
+        yield
+    finally:
+        _MODEL.reset(token)
 
 
 def _default_max_tokens() -> int:
@@ -36,7 +49,7 @@ def _default_max_tokens() -> int:
 
 def model_name() -> str:
     """The configured reasoning model; code holds no model names of its own."""
-    model = os.environ.get("REASONING_MODEL", "").strip()
+    model = _MODEL.get() or os.environ.get("REASONING_MODEL", "").strip()
     if not model:
         raise ValueError("请配置 REASONING_MODEL")
     return model

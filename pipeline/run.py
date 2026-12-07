@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import argparse
+import contextlib
 import hashlib
 import json
 import re
@@ -46,6 +47,11 @@ def parser():
     run.add_argument("--photo-for", action="append", default=[], metavar="KIND[=ASSET_ID]",
                      help="Typeset the planned supplier photo or a verified alternate for this card (repeatable)")
     run.add_argument("--visual-review", action="store_true")
+    serve = commands.add_parser("serve", help="Open the local pipeline viewer")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--runs", type=Path, help="Directory for web-created runs (default: outputs/web)")
+    serve.add_argument("--no-open", action="store_true", help="Do not open a browser tab")
     for route in (run, review):
         route.add_argument("--review-retries", type=int, default=DEFAULT_RETRIES, metavar="N",
                            help="Maximum cumulative corrections per card (default 3, 0 for audit only)")
@@ -293,14 +299,23 @@ def _effective_plan(plan, product, specifications):
     return dict(plan, cards=cards), overrides
 
 
+def _timing_span(name, **fields):
+    """Timing spans are optional; tests replace tracing with a minimal fake."""
+    factory = getattr(tracing, "timing_span", None)
+    if factory is None:
+        return contextlib.nullcontext()
+    return factory(name, **fields)
+
+
 def _render(renderer, root, product, card, asset, planned_asset, photo_for, cache, cache_file):
     kind = card["kind"]
-    reference = _local(root, asset["path"])
-    supplier_reference = reference
-    localize_source = image_provider() != "nervgate"
-    if localize_source:
-        from .localize import localize_image
-        reference = localize_image(reference, root=root, kind=kind, stage="reference")
+    with _timing_span("card.reference", card_kind=kind):
+        reference = _local(root, asset["path"])
+        supplier_reference = reference
+        localize_source = image_provider() != "nervgate"
+        if localize_source:
+            from .localize import localize_image
+            reference = localize_image(reference, root=root, kind=kind, stage="reference")
     cloud = renderer == "nervgate" and kind not in photo_for
     raw_name = f"originals/{kind}.png"
     cached = cache.setdefault("cloud_originals", {}).get(kind)
@@ -313,7 +328,8 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
         except ValueError:
             if cached.get("model") == "composite" or not (operation / "state.json").is_file():
                 raise ValueError(f"Cannot restore {kind} without its saved operation")
-            generate_image(cached["prompt"], _local(root, planned_asset["path"]), root / raw_name, operation)
+            with _timing_span("card.generate", card_kind=kind, cache_status="repair"):
+                generate_image(cached["prompt"], _local(root, planned_asset["path"]), root / raw_name, operation)
             _verified(root, raw_name, cached["sha256"])
     prompt = _prompt(product, card)
     if cloud and not cached:
@@ -321,14 +337,16 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
         if kind in composite_kinds():
             try:
                 from .composite import generate as composite_generate
-                state = composite_generate(kind, reference, root / raw_name,
-                                           root / ".state" / "composite" / kind)
+                with _timing_span("card.composite", card_kind=kind):
+                    state = composite_generate(kind, reference, root / raw_name,
+                                               root / ".state" / "composite" / kind)
                 cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state["model"],
                           "status": state["status"], "prompt": f"composite:{kind}"}
             except CompositeUnavailable as exc:
                 tracing.annotate(metadata={"composite_fallback": type(exc).__name__})
         if not cached:
-            state = generate_image(prompt, reference, root / raw_name, operation)
+            with _timing_span("card.generate", card_kind=kind, cache_status=cache_status):
+                state = generate_image(prompt, reference, root / raw_name, operation)
             cached = {"sha256": _sha((root / raw_name).read_bytes()), "model": state.get("model"),
                       "status": state.get("status"), "prompt": prompt}
         cache["cloud_originals"][kind] = cached
@@ -345,11 +363,12 @@ def _render(renderer, root, product, card, asset, planned_asset, photo_for, cach
     if cloud and image_provider() == "cloudflare" and (os.environ.get("CF_REPAIR") or "1").strip() != "0":
         from .cloudflare import repair_generated
         source = repair_generated(source, root=root, kind=kind)
-    if localize_source:
-        source = localize_image(source, root=root, kind=kind, stage="rendered",
-                                labels=[card["title"], *card["lines"]])
     target = f"images/{kind}.png"
-    metrics = render_card(card, source, root / target, cloud=cloud)
+    with _timing_span("card.typeset", card_kind=kind, cache_status=cache_status):
+        if localize_source:
+            source = localize_image(source, root=root, kind=kind, stage="rendered",
+                                    labels=[card["title"], *card["lines"]])
+        metrics = render_card(card, source, root / target, cloud=cloud)
     result = {"kind": kind, "path": target, "asset_id": asset["id"], "method": method, "reference": asset["path"],
               "original": raw_name, "metrics": metrics, "sha256": _sha((root / target).read_bytes())}
     result.update(planned_asset_id=planned_asset["id"], planned_reference=planned_asset["path"])
@@ -395,8 +414,11 @@ def _render_next(state: AgentState, runtime: Runtime[RunContext]):
         raise ValueError(f"Invalid selected reference for {kind}")
     planned_asset = assets[state["original_plan"]["cards"][index]["asset_id"]]
     cache = state["cache"]
-    rendered = _render(manifest["renderer"], ctx.root, product, card, asset, planned_asset,
-                       state["photo_for"], cache, ctx.cache_file)
+    # The node's observation span is the per-card total the viewer uses as the
+    # gantt lane baseline; _traced_node annotates its cache status.
+    with _timing_span("card.total", card_kind=kind, card_number=index + 1):
+        rendered = _render(manifest["renderer"], ctx.root, product, card, asset, planned_asset,
+                           state["photo_for"], cache, ctx.cache_file)
     attempts = load_attempts(ctx.root)
     if attempts:
         rendered = restore_attempts(ctx.root, card, rendered, _local(ctx.root, rendered["path"]), attempts)
@@ -556,7 +578,8 @@ def _finish(state: AgentState, runtime: Runtime[RunContext]):
 
 def _traced_node(name, function):
     def node(state: AgentState, runtime: Runtime[RunContext]):
-        with tracing.observation(name):
+        fields = {"metadata": {"cache_status": "not_applicable"}} if name == "render_card" else {}
+        with tracing.observation(name, **fields):
             return function(state, runtime)
     return node
 
@@ -615,10 +638,12 @@ def _timing_options(args):
     return {"timing_path": path, "timing_metadata": metadata}
 
 
-def review_archive(directory, *, review_retries=DEFAULT_RETRIES, timing_path=None, timing_metadata=None):
+def review_archive(directory, *, review_retries=DEFAULT_RETRIES, timing_path=None, timing_metadata=None,
+                   progress_path=None):
     root = directory.resolve()
     with tracing.trace_run("review", root, metadata={"review_retries": review_retries},
-                           timing_path=timing_path, timing_metadata=timing_metadata):
+                           timing_path=timing_path, timing_metadata=timing_metadata,
+                           progress_path=progress_path):
         _local(root, "manifest.json")
         if any(p.is_symlink() for p in root.rglob("*")):
             raise ValueError("Output directory must not contain symlinks")
@@ -631,7 +656,8 @@ def review_archive(directory, *, review_retries=DEFAULT_RETRIES, timing_path=Non
 def execute(args):
     root = args.out.resolve()
     with tracing.trace_run("run", root, metadata={"review_retries": args.review_retries,
-                                                 "request_review": args.visual_review}, **_timing_options(args)):
+                                                 "request_review": args.visual_review},
+                           progress_path=getattr(args, "progress", None), **_timing_options(args)):
         manifest = _execute(args, root)
         _trace_manifest(manifest)
         return manifest
@@ -644,13 +670,14 @@ def _execute(args, root):
     root.mkdir(parents=True, exist_ok=True)
     state = root / ".state"
     identity = state / "input.json"
-    if state.is_symlink() or (not identity.is_file() and any(p != state for p in root.iterdir())):
+    allowed = {"run.json", "input"} if getattr(args, "allow_input", False) else {"run.json"}
+    if state.is_symlink() or (not identity.is_file() and any(p != state and p.name not in allowed for p in root.iterdir())):
         raise ValueError("Refusing to overwrite an existing output directory; choose an empty directory")
     if any(p.is_symlink() for p in root.rglob("*")):
         raise ValueError("Output directory must not contain symlinks")
     state.mkdir(mode=0o700, exist_ok=True)
     with locked(state / "run.lock"):
-        if not identity.is_file() and any(p.name != "run.lock" for p in state.iterdir()):
+        if not identity.is_file() and any(p.name not in {"run.lock", "timing-metadata.json", "timing.jsonl", "events.jsonl"} for p in state.iterdir()):
             raise ValueError("Output state belongs to an unknown run")
         if identity.exists() and _read(identity) != signature:
             raise ValueError("Run inputs changed; use a new output directory")
@@ -686,6 +713,14 @@ def main(argv=None):
     args = parser().parse_args(argv)
     from dotenv import load_dotenv
     load_dotenv()
+    if args.command == "serve":
+        from .web import serve
+        try:
+            serve(host=args.host, port=args.port, runs=args.runs, open_browser=not args.no_open)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"Server failed: {exc}", file=sys.stderr)
+            return 1
+        return 0
     try:
         with startup_tracing(getattr(args, "trace", None)):
             if args.command == "review":

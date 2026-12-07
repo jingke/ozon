@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Ozon Pipeline Studio</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand" data-action="home" role="button" tabindex="0">
+        <span class="brand-mark">O</span>
+        <span class="brand-copy"><strong>Pipeline Studio</strong><small>Ozon image agent</small></span>
+      </div>
+      <button class="btn btn-primary rail-new" data-action="new"><span class="plus">+</span> 新建任务</button>
+      <div class="rail-scroll">
+        <section class="rail-section">
+          <div class="rail-heading"><span>本地运行</span><span class="count" id="run-count">0</span></div>
+          <div id="run-list" class="rail-list"></div>
+        </section>
+        <section class="rail-section">
+          <div class="rail-heading"><span>示例</span><span class="hint">只读</span></div>
+          <div id="sample-list" class="rail-list"></div>
+        </section>
+      </div>
+      <div class="rail-foot" id="env-foot"></div>
+    </aside>
+
+    <div class="mobile-bar">
+      <div class="brand" data-action="home" role="button" tabindex="0">
+        <span class="brand-mark">O</span><strong>Pipeline Studio</strong>
+      </div>
+      <button class="btn btn-primary btn-sm" data-action="new">+ 新建</button>
+    </div>
+
+    <main class="main" id="main">
+      <div id="view" class="view"></div>
+    </main>
+  </div>
+
+  <div id="drawer-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
