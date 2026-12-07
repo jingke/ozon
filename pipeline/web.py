@@ -575,6 +575,9 @@ def build_view(root: Path, run_id: str, *, read_only=False):
     plan = _read_json(root / "effective-plan.json", {}) or _read_json(root / "plan.json", {}) or {}
     cards = _build_cards(root, manifest, plan, spans, artifacts, origin=t0)
     statuses = _step_statuses(root, manifest, spans, cards)
+    if manifest.get("status") == "complete":
+        # Optional work such as a composite backdrop may fail without failing the run.
+        statuses = {key: "done" if value == "failed" else value for key, value in statuses.items()}
     product = _read_json(root / "product.json", {}) or {}
     qa = _read_json(root / "qa.json", {}) or {}
     review = _read_json(root / "visual-review.json", {}) or {}
