@@ -30,6 +30,9 @@
   };
 
   const CARD_LABELS = { hero: "首图", detail: "细节", benefit: "卖点", function: "功能", dimensions: "尺寸", scene: "场景" };
+  const PROVIDER_LABELS = { nervgate: "NervGate", modelscope: "ModelScope", pollinations: "Pollinations", cloudflare: "Cloudflare", comfyui: "本地 ComfyUI" };
+  function providerLabel(id) { return PROVIDER_LABELS[id] || id || "云端"; }
+  function renderLabel(renderer, provider) { return renderer === "local" ? "本地排版" : provider ? `${providerLabel(provider)} 生图` : "模型生图"; }
   const STEP_ICONS = {
     load_product: "database", plan_cards: "spark", select_photos: "layers",
     render_card: "image", quality_check: "shield", visual_review: "grid",
@@ -356,7 +359,7 @@
           </section>
 
           <section class="panel card">
-            <div class="panel-head"><div class="title-wrap"><span class="step-num">2</span><div><h2>分析与渲染</h2><p>决定事实从哪里来，以及成图是否调用云端生图。</p></div></div></div>
+            <div class="panel-head"><div class="title-wrap"><span class="step-num">2</span><div><h2>分析与渲染</h2><p>决定事实从哪里来，以及成图是否调用生图模型。</p></div></div></div>
             <div class="segmented">
               <label class="segment ${setup.analysis === "evidence" ? "active" : ""}"><input type="radio" name="analysis" value="evidence" ${setup.analysis === "evidence" ? "checked" : ""}><span class="seg-title">${icon("shield", "icon-sm")} 证据模式</span><span class="seg-desc">使用已核实的 evidence 事实，离线、可重复，适合示例与回归。</span></label>
               <label class="segment ${setup.analysis === "model" ? "active" : ""}"><input type="radio" name="analysis" value="model" ${setup.analysis === "model" ? "checked" : ""}><span class="seg-title">${icon("spark", "icon-sm")} 模型分析</span><span class="seg-desc">让推理模型从商品图中提取事实、选择素材并规划卡片。</span></label>
@@ -364,7 +367,7 @@
             <div class="divider"></div>
             <div class="segmented">
               <label class="segment ${setup.renderer === "local" ? "active" : ""}"><input type="radio" name="renderer" value="local" ${setup.renderer === "local" ? "checked" : ""}><span class="seg-title">${icon("image", "icon-sm")} 本地排版</span><span class="seg-desc">直接使用选中的照片排版，不产生生图费用，最快。</span></label>
-              <label class="segment ${setup.renderer === "nervgate" ? "active" : ""}"><input type="radio" name="renderer" value="nervgate" ${setup.renderer === "nervgate" ? "checked" : ""}><span class="seg-title">${icon("spark", "icon-sm")} 云端生图</span><span class="seg-desc">按卡片角色调用生图模型生成原图，再排版；可逐卡跳过。</span></label>
+              <label class="segment ${setup.renderer === "nervgate" ? "active" : ""}"><input type="radio" name="renderer" value="nervgate" ${setup.renderer === "nervgate" ? "checked" : ""}><span class="seg-title">${icon("spark", "icon-sm")} 模型生图</span><span class="seg-desc">调用所选生图提供方生成原图，再排版；可逐卡跳过。</span></label>
             </div>
           </section>
 
@@ -384,13 +387,14 @@
                   <option value="modelscope" ${setup.imageProvider === "modelscope" ? "selected" : ""}>ModelScope</option>
                   <option value="pollinations" ${setup.imageProvider === "pollinations" ? "selected" : ""}>Pollinations（仅文生图）</option>
                   <option value="cloudflare" ${setup.imageProvider === "cloudflare" ? "selected" : ""}>Cloudflare Workers AI</option>
+                  <option value="comfyui" ${setup.imageProvider === "comfyui" ? "selected" : ""}>本地 ComfyUI</option>
                 </select>
               </div>
               <div class="field" style="grid-column:1/-1">
                 <label>生图模型</label>
                 <input class="input mono" name="image_model" list="image-model-options" value="${esc(setup.imageModel)}" placeholder="例如 GPT-Image-2.5-Flare" ${setup.renderer === "local" ? "disabled" : ""} autocomplete="off">
                 <datalist id="image-model-options">${imageModelOptions}</datalist>
-                <span class="help">云端渲染逐卡生成原图；本地排版会禁用此字段。</span>
+                <span class="help">生图渲染逐卡生成原图；本地排版会禁用此字段。</span>
               </div>
             </div>
             <div class="switch-row">
@@ -415,7 +419,7 @@
             <div style="display:flex;align-items:center;justify-content:space-between"><h3>运行计划</h3><span class="chip blue">6 张卡</span></div>
             <div class="summary-meta">
               <div class="summary-row"><span class="k">分析模式</span><span class="v">${setup.analysis === "evidence" ? "证据（离线）" : "模型分析"}</span></div>
-              <div class="summary-row"><span class="k">渲染</span><span class="v">${setup.renderer === "local" ? "本地排版" : "云端生图"}</span></div>
+              <div class="summary-row"><span class="k">渲染</span><span class="v">${renderLabel(setup.renderer, setup.imageProvider)}</span></div>
               <div class="summary-row"><span class="k">推理模型</span><span class="v" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(setup.model || "环境默认")}</span></div>
               <div class="summary-row"><span class="k">视觉复核</span><span class="v">${setup.visualReview ? `开启 · ${setup.retries} 次修正` : "关闭"}</span></div>
               <div class="summary-row"><span class="k">SKU</span><span class="v mono" style="font-size:10.5px">${esc(setup.sku || "—")}</span></div>
@@ -713,7 +717,7 @@
     const config = view.config || {};
     const items = [
       ["分析模式", config.analysis === "evidence" ? "证据（离线）" : "模型分析"],
-      ["渲染", config.renderer === "local" ? "本地排版" : "云端生图"],
+      ["渲染", renderLabel(config.renderer, config.image_provider)],
       ["推理模型", config.model || "环境默认"],
       ["生图提供方", config.image_provider || "—"],
       ["生图模型", config.image_model || "—"],
@@ -749,7 +753,7 @@
           <div class="run-status-line">
             ${pill(view.status)}
             <span class="chip">${config.analysis === "evidence" ? "证据模式" : "模型分析"}</span>
-            <span class="chip">${config.renderer === "local" ? "本地排版" : "云端生图"}</span>
+            <span class="chip">${renderLabel(config.renderer, config.image_provider)}</span>
             <span class="chip mono">${esc(config.model || "环境默认模型")}</span>
             <span class="chip">${doneCards}/${cards.length} 张卡</span>
           </div>

@@ -3,7 +3,7 @@
 import os
 
 
-BACKENDS = ("image", "vision", "cloudflare")
+BACKENDS = ("image", "vision", "cloudflare", "comfyui")
 
 
 def backend() -> str:

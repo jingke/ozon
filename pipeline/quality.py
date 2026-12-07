@@ -263,12 +263,39 @@ def _valid_cloudflare(item, root, kind, key):
     checks, decision = item.get("checks"), item.get("decision")
     return (isinstance(checks, dict) and checks.keys() == {"product", "copy", "layout"}
             and all(value in ("pass", "flag", "unsure") for value in checks.values())
-            and decision == "review" or (decision == "pass" and all(value == "pass" for value in checks.values())))
+            and (decision == "review" or (decision == "pass" and all(value == "pass" for value in checks.values()))))
+
+
+def _valid_comfyui(item, root, kind, key):
+    """Repair receipts bind the ComfyUI-rendered PNG, its JSON and the local model."""
+    expected = f"visual-evidence/{kind}-{key}.png"
+    if (not isinstance(item, dict) or item.get("kind") != kind or item.get("model") != review_model()
+            or item.get("report_file") != expected or item.get("reader") != "comfyui"):
+        return False
+    path = _path(root, expected)
+    if path is None or not path.is_file():
+        return False
+    try:
+        if hashlib.sha256(path.read_bytes()).hexdigest() != item.get("report_sha256"):
+            return False
+        receipt = json.loads((root / "visual-evidence" / f"{kind}-{key}.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if (not isinstance(receipt, dict) or receipt.get("protocol") != review_protocol()
+            or receipt.get("model") != review_model() or receipt.get("fingerprint") != key
+            or receipt.get("checks") != item.get("checks")):
+        return False
+    checks, decision = item.get("checks"), item.get("decision")
+    return (isinstance(checks, dict) and checks.keys() == {"product", "copy", "layout"}
+            and all(value in ("pass", "flag", "unsure") for value in checks.values())
+            and (decision == "review" or (decision == "pass" and all(value == "pass" for value in checks.values()))))
 
 
 def _valid_report(item, root, kind, key):
     if backend() == "cloudflare":
         return _valid_cloudflare(item, root, kind, key)
+    if backend() == "comfyui":
+        return _valid_comfyui(item, root, kind, key)
     if backend() == "vision":
         return _valid_verdict(item, root, kind, key)
     expected = f"visual-evidence/{kind}-{key}.png"

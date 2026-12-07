@@ -734,13 +734,17 @@ def _model_catalog():
     models = [{"id": item, "label": label, "source": "suggested"} for item, label in suggestions]
     if configured and all(item["id"] != configured for item in models):
         models.insert(0, {"id": configured, "label": f"{configured}（环境默认）", "source": "env"})
+    image_models = []
+    for item in (os.environ.get("IMAGE_MODEL", "").strip(), os.environ.get("COMFYUI_MODEL", "").strip()):
+        if item and item not in image_models:
+            image_models.append(item)
     return {
         "models": models,
         "configured_model": configured or None,
         "provider_host": host or None,
-        "image_models": [item for item in (os.environ.get("IMAGE_MODEL", "").strip(),) if item],
-        "image_model": os.environ.get("IMAGE_MODEL", "").strip() or None,
-        "image_provider": imagegen.provider() if os.environ.get("IMAGE_PROVIDER") else "nervgate",
+        "image_models": image_models,
+        "image_model": imagegen.model_name() or None,
+        "image_provider": imagegen.provider(),
         "image_ready": imagegen.has_key(),
         "reasoning_ready": bool(os.environ.get("REASONING_BASE_URL") and os.environ.get("REASONING_API_KEY")),
         "runs_dir": str(DEFAULT_RUNS),

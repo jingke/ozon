@@ -56,7 +56,7 @@ python -m pipeline serve
 
 ### 复核后端与免费模型的质量补偿
 
-`REVIEW_PROVIDER` 选择视觉复核方式：`image`（生图模型输出带文字的审计回执，再本地 OCR）或 `vision`（推理模型直接比对两张图并返回 JSON 判定）。免费生图模型写不好回执文字，推荐 `vision`，它同时让 `--review-retries` 的自动修正（不合格改回原素材、重排版面）真正生效。视觉复核回执以 JSON 存于 `visual-evidence/`，同样按摘要绑定与复用。
+`REVIEW_PROVIDER` 选择视觉复核方式：`image`（生图模型输出带文字的审计回执，再本地 OCR）、`vision`（推理模型直接比对两张图并返回 JSON 判定）、`cloudflare` 或 `comfyui`（修复式复核）。免费生图模型写不好回执文字，推荐 `vision`，它同时让 `--review-retries` 的自动修正（不合格改回原素材、重排版面）真正生效。视觉复核回执以 JSON 存于 `visual-evidence/`，同样按摘要绑定与复用。
 
 针对免费模型的三个已知短板，`modelscope` 适配器提供：
 
@@ -97,6 +97,24 @@ REVIEW_PROVIDER=cloudflare
 云端卡生成后还会用 FLUX.2 做一次**修复式复核**（`CF_REPAIR=0` 可关闭）：把成图重新交给 FLUX.2 抹掉残留文字并校验修复结果，回执为 `visual-evidence/<kind>-<摘要>.json`，协议 `cloudflare-repair-v1`。FLUX.2 偶尔会把照片洗成白底，`repair_generated` 会比对修复前后的结构，差异过大或过白时拒绝修复、保留原图。FLUX.2 只能编辑图片、不能输出 pass/flag 判定，因此这里以「修复后再校验」替代审计回执。背景合成（`IMAGE_COMPOSITE_KINDS`）会自动复用当前提供方生成空背景。
 
 免费额度是每日 10,000 neurons（按模型计价，FLUX.2 编辑远比 FLUX.1 贵），用尽后返回 429 `exceeded daily free allocation`，次日恢复；批量跑图时把修复关掉可以省额度。[Cloudflare 适配器](pipeline/cloudflare.py)
+
+### 本地生图与修复式复核（ComfyUI）
+
+本机启动 ComfyUI 后，可把生图和复核都切到本地 Flux3 Klein GGUF，不再调用云端 API：
+
+```dotenv
+IMAGE_PROVIDER=comfyui
+IMAGE_BASE_URL=http://127.0.0.1:8188
+IMAGE_MODEL=flux3_image_klein_sd-Q4_K_M.gguf
+REVIEW_PROVIDER=comfyui
+COMFYUI_STEPS=8
+COMFYUI_MEGAPIXELS=0.5
+COMFYUI_TIMEOUT=900
+```
+
+适配器将供应商照片上传到 `/upload/image`，用 `ReferenceMultiLatent` 生成 0.5MP 的编辑 latent，再以 8 步 `er_sde` 采样；没有参考图时回退到 `EmptyFlux2LatentImage` 文生图。复核复用同一个模型：先修复成图（去除残留文字/水印），再用本地像素、OCR 和结构检查给出 `pass/flag`，回执协议为 `comfyui-repair-v1`，存于 `visual-evidence/`。因此校验的是修复后的图片本身，不是另一张“审计回执”。
+
+ComfyUI 需安装 `UnetLoaderGGUF`、`ReferenceMultiLatent` 等节点，并在服务端能按名字找到 `flux3_image_klein_sd-Q4_K_M.gguf`、`qwen3vl_4b_int8_convrot.safetensors`、`flux2-vae.safetensors`。默认只接受 loopback 或 HTTPS 地址；16GB MPS 上 0.5MP、8 步通常需要数分钟/张，`COMFYUI_TIMEOUT` 默认 900 秒。参考图会先缩到 1400px 再上传。[ComfyUI 适配器](pipeline/comfyui.py)
 
 ### 中文本地化（去掉中文横幅、公司名与产地）
 
