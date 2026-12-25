@@ -116,6 +116,12 @@ COMFYUI_TIMEOUT=900
 
 ComfyUI 需安装 `UnetLoaderGGUF`、`ReferenceMultiLatent` 等节点，并在服务端能按名字找到 `flux3_image_klein_sd-Q4_K_M.gguf`、`qwen3vl_4b_int8_convrot.safetensors`、`flux2-vae.safetensors`。默认只接受 loopback 或 HTTPS 地址；16GB MPS 上 0.5MP、8 步通常需要数分钟/张，`COMFYUI_TIMEOUT` 默认 900 秒。参考图会先缩到 1400px 再上传。[ComfyUI 适配器](pipeline/comfyui.py)
 
+本机安装已固定为 `/Users/alex_wang/WorkBuddy/2026-12-05-10-40-37/ComfyUI`（含上述模型与 ComfyUI-GGUF 节点），不用重新找启动方式：
+
+```bash
+scripts/comfyui.sh start    # 后台启动并等待健康检查（stop / restart / status / logs）
+```
+
 ### 中文本地化（去掉中文横幅、公司名与产地）
 
 免费模型会把供应商图里的中文营销字（`外贸报价总失败?`、`选亿泰拿好价`、`1688`、`Made in China` 等）复现到成图。`pipeline/localize.py` 在排版前清洗照片：
