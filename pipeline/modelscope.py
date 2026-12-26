@@ -22,6 +22,7 @@ from PIL import Image, ImageFilter, ImageStat
 
 from .nervgate import _operation_metadata, _reference, _request, _result_png
 from .storage import locked, write_bytes, write_json
+from .imagegen import model_name as image_model_name
 from .tracing import annotate, observation, timing_span
 
 
@@ -72,13 +73,13 @@ def _key():
 
 def _trace_model(model: str) -> str:
     """Only the configured model name is traced; arbitrary strings may carry private URLs."""
-    configured = os.environ.get("IMAGE_MODEL", "").strip()
+    configured = image_model_name()
     return model if model and model == configured else "custom"
 
 
 def _model(requested):
     # No model name is baked into the code; IMAGE_MODEL must name a model this provider serves.
-    model = requested or os.environ.get("IMAGE_MODEL", "").strip()
+    model = requested or image_model_name()
     if not model:
         raise ValueError("请配置 IMAGE_MODEL")
     return model

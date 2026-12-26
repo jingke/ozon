@@ -13,6 +13,8 @@ import threading
 import time
 import uuid
 
+from . import progress
+
 
 _current = ContextVar("ozon_trace_observation", default=None)
 _timing_session = ContextVar("ozon_timing_session", default=None)
@@ -152,6 +154,8 @@ def timing_span(name, *, card_kind=None, operation_key=None, cache_status=None, 
     token = _timing_current.set(frame)
     started = time.perf_counter_ns()
     start_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    progress.emit("span.start", span_id=frame.span_id, parent_span_id=frame.parent_span_id, name=name,
+                  start_utc=start_utc, run_id=session.run_id, attributes=dict(frame.attributes))
     status, error_type = "ok", None
     try:
         yield
@@ -178,6 +182,9 @@ def timing_span(name, *, card_kind=None, operation_key=None, cache_status=None, 
             record["command"] = session.command
             record["metadata"] = session.metadata
         session.write(record)
+        progress.emit("span.end", span_id=frame.span_id, parent_span_id=frame.parent_span_id, name=name,
+                      start_utc=start_utc, duration_ms=record["duration_ms"], status=status,
+                      error_type=error_type, attributes=dict(frame.attributes), run_id=session.run_id)
 
 
 def _observation_local_fields(fields):
@@ -212,7 +219,7 @@ def observation(name, *, as_type="span", **fields):
 
 
 @contextmanager
-def trace_run(command, root, *, metadata=None, timing_path=None, timing_metadata=None):
+def trace_run(command, root, *, metadata=None, timing_path=None, timing_metadata=None, progress_path=None):
     """Trace one invocation; local timing remains active when Langfuse is disabled."""
     archive_id = hashlib.sha256(os.fsencode(os.path.abspath(root))).hexdigest()[:32]
     session = None
@@ -223,6 +230,7 @@ def trace_run(command, root, *, metadata=None, timing_path=None, timing_metadata
         summary["archive_id"] = archive_id
         session = _TimingSession(Path(timing_path), command, uuid.uuid4().hex, archive_id, summary)
         token = _timing_session.set(session)
+    progress_token = progress.configure(progress_path)
     client = None
     try:
         with timing_span("langfuse.initialize"):
@@ -241,5 +249,6 @@ def trace_run(command, root, *, metadata=None, timing_path=None, timing_metadata
                     client.flush()
                 except Exception as error:
                     _warn("Langfuse flush", error)
+        progress.reset(progress_token)
         if token is not None:
             _timing_session.reset(token)

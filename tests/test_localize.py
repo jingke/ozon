@@ -36,7 +36,8 @@ class RegionTests(unittest.TestCase):
     def test_read_boxes_parses_tsv(self):
         output = "0.10000\t0.20000\t0.30000\t0.05000\t红色促销\n"
         completed = mock.Mock(stdout=output)
-        with mock.patch.object(localize.shutil, "which", return_value="/usr/bin/swift"), \
+        with mock.patch.object(localize.platform, "system", return_value="Darwin"), \
+                mock.patch.object(localize.shutil, "which", return_value="/usr/bin/swift"), \
                 mock.patch.object(localize.subprocess, "run", return_value=completed):
             boxes = localize.read_boxes(Path("photo.png"))
         self.assertEqual(boxes, [{"text": "红色促销", "box": [0.1, 0.2, 0.3, 0.05]}])

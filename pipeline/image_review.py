@@ -32,6 +32,9 @@ def review_model() -> str:
     if backend() == "cloudflare":
         from .cloudflare import verify_model
         return verify_model()
+    if backend() == "comfyui":
+        from .comfyui import model_name
+        return model_name()
     if backend() == "vision":
         from .llm import model_name
         return model_name()
@@ -48,12 +51,17 @@ def review_protocol() -> str:
     if backend() == "vision":
         from .vision_review import CARD_PROTOCOL
         return CARD_PROTOCOL
+    if backend() == "comfyui":
+        from .comfyui import CARD_PROTOCOL
+        return CARD_PROTOCOL
     return PROTOCOL
 
 
 def review_method() -> str:
     if backend() == "cloudflare":
         return "cloudflare_repair"
+    if backend() == "comfyui":
+        return "comfyui_repair"
     return "vision_verdict" if backend() == "vision" else "image_report"
 
 
@@ -61,6 +69,9 @@ def review_endpoint() -> str:
     if backend() == "cloudflare":
         from .cloudflare import _base
         return _base()
+    if backend() == "comfyui":
+        from .comfyui import base as comfy_base
+        return comfy_base()
     if backend() == "vision":
         from .llm import _address
         return _address()[0]
@@ -133,6 +144,9 @@ def review_card(kind, payload, reference, final, *, root, fingerprint):
     if backend() == "cloudflare":
         from .cloudflare import review_card as repair_review
         return repair_review(kind, payload, reference, final, root=root, fingerprint=fingerprint)
+    if backend() == "comfyui":
+        from .comfyui import review_card as comfy_review
+        return comfy_review(kind, payload, reference, final, root=root, fingerprint=fingerprint)
     if backend() == "vision":
         from .vision_review import review_card_vision
         return review_card_vision(kind, payload, reference, final, root=root, fingerprint=fingerprint)
@@ -166,6 +180,9 @@ def read_card(kind, root, fingerprint):
     """Re-read an integrity-checked artifact without submitting a new request."""
     if backend() == "cloudflare":
         from .cloudflare import read_verdict
+        return read_verdict(kind, root, fingerprint)
+    if backend() == "comfyui":
+        from .comfyui import read_verdict
         return read_verdict(kind, root, fingerprint)
     if backend() == "vision":
         from .vision_review import read_verdict
